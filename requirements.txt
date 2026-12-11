@@ -1,0 +1,9 @@
+# Same set as pyproject.toml; use `pip install -e .` where possible.
+# Windows + .NET 7+ runtime required at run time (winget install Microsoft.DotNet.Runtime.8).
+flet==1.0.3
+flet-desktop==1.0.3
+pythonnet>=3.0.5
+clr_loader>=0.2.10
+cffi>=1.15
+pyshp>=3.1.6
+pyproj>=3.6

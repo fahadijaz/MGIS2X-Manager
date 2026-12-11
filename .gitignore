@@ -1,0 +1,16 @@
+# MiniGIS vendor DLLs are proprietary: never commit them.
+_dll/
+*.dll
+
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+
+# Local exports / projects
+*.mgis2x
+exports/
