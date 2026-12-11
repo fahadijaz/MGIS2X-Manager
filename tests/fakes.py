@@ -136,13 +136,26 @@ class Layer:
 
 
 class _Map:
-    def __init__(self, layers):
+    def __init__(self, layers, epsg=None):
         self.Layer = NetList(layers)
+        self._epsg = epsg
+
+    def get_Epsg(self):
+        if self._epsg is None:
+            raise AttributeError('no EPSG')
+        return self._epsg
 
 
 class Project:
-    def __init__(self, layers):
-        self.Map = _Map(layers)
+    def __init__(self, layers, name='', epsg=None):
+        self.Map = _Map(layers, epsg)
+        self._name = name
+
+    def get_Name(self):
+        return self._name
+
+    def get_Map(self):
+        return self.Map
 
 
 class Log:
