@@ -15,6 +15,7 @@ import flet as ft
 from ..jobs import JobRunner
 from ..ops.export_job import run_export
 from ..ops.mymaps_job import output_dir, run_mymaps
+from ..ops.report import run_report
 from ..ops.filter import LayerFilter, apply_filter
 from ..ops.groups import GroupRules, assign_groups, describe_group, plots_and_ab
 from ..ops.selection import Selection
@@ -27,6 +28,7 @@ from .filter_panel import FilterPanel
 from .home import HomeView
 from .layer_table import LayerTable
 from .preview import PreviewPanel
+from .report_dialog import ReportDialog
 from .settings_dialog import SettingsDialog
 
 _LOADED_DLL_DIRS = set()
@@ -125,6 +127,7 @@ class ProjectView:
         self.btn_open.disabled = busy
         self.btn_export.disabled = busy or not self._export_targets()
         self.btn_mymaps.disabled = busy or not self._polygon_targets()
+        self.btn_report.disabled = busy
         self.btn_cancel.visible = busy
         self.pb.visible = busy
         self._update()
@@ -157,10 +160,14 @@ class ProjectView:
         self.btn_mymaps = ft.Button('Export for Google My Maps…', icon=ft.Icons.MAP_OUTLINED, disabled=True,
                                     on_click=lambda e: self.open_mymaps(),
                                     tooltip='KML of the selected polygon layers: plots per field, or field outlines (Ctrl+M)')
+        self.btn_report = ft.Button('Project report…', icon=ft.Icons.SUMMARIZE_OUTLINED,
+                                    on_click=lambda e: self.open_report(),
+                                    tooltip='Write a summary of every layer and field group to a file')
         later = 'Coming in a later version'
         self.actions_row = ft.Row([
             self.btn_export,
             self.btn_mymaps,
+            self.btn_report,
             ft.Button('Rename layers…', icon=ft.Icons.DRIVE_FILE_RENAME_OUTLINE, disabled=True, tooltip=later),
             ft.Button('Rebuild project…', icon=ft.Icons.BUILD_OUTLINED, disabled=True, tooltip=later),
             ft.VerticalDivider(width=12),
@@ -537,6 +544,22 @@ class ProjectView:
         session = self.session
         self._set_busy(True)
         self.runner.start('My Maps export', lambda ctx: run_mymaps(session, layers, opts, ctx, now=now))
+
+    def open_report(self):
+        if self.session is None or self.runner.busy:
+            return
+        ReportDialog(self.page, self.t, len(self.session.layers),
+                     self._with_default_dir(self.settings.get('report'), ('out_dir',)),
+                     on_run=self._run_report).open()
+
+    def _run_report(self, opts, remembered):
+        self.settings['report'] = remembered
+        self._persist_settings()
+        self._last_folders = [('Open folder', opts.out_dir)]
+        self._last_note = ''
+        session, groups = self.session, self.groups
+        self._set_busy(True)
+        self.runner.start('Project report', lambda ctx: run_report(session, groups, opts, ctx))
 
     # ------------------------------------------------------------------
     # job end
