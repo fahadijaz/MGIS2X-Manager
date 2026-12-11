@@ -180,7 +180,7 @@ def run_mymaps(session, layers, opts: MyMapsOptions, ctx, now: datetime = None) 
                 ring = o.corners
                 if transformer is not None:
                     ring = [tuple(transformer.transform(x, y)) for x, y in ring]
-                data = {'plots': o.plot_count, 'area_ha': round(o.area_ha, 3), 'method': o.method,
+                data = {'plots': o.plot_count, 'area_ha': round(o.area_ha, 4), 'method': o.method,
                         'project': project}
                 if lyr.group:
                     data['field'] = lyr.group

@@ -218,7 +218,7 @@ def test_outlines_reprojected_from_utm(tmp_path):
     assert 8.9 < lon < 9.1 and 59.4 < lat < 59.6
     area = [d.find('k:value', NS).text for d in _placemarks(tmp_path / f)[0].iter('{%s}Data' % NS['k'])
             if d.get('name') == 'area_ha'][0]
-    assert float(area) == pytest.approx(65 * 23 / 10000, rel=1e-3)
+    assert float(area) == pytest.approx(65 * 23 / 10000, abs=1e-4)
 
 
 def test_validation_and_summary():
