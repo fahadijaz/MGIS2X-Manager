@@ -78,10 +78,34 @@ The backend tests use plain-Python stand-ins for the MiniGIS .NET objects (`test
 
 Layout:
 
-- `mgis2x_manager/export.py`: backend (pythonnet bridge, readers, SHP/GeoJSON writers, filters). No UI imports.
-- `mgis2x_manager/page.py`: Flet UI.
-- `mgis2x_manager/settings.py`: settings file and the FlightHub import.
-- `mgis2x_manager/app.py`: entry point.
+- `mgis2x_manager/model.py`: neutral layer model (`Feature`, `Column`, `Layer`, `ProjectSession`). No .NET, no UI.
+- `mgis2x_manager/vendor/`: `clr.py` (CLR start-up, DLL loading), `reader.py` (MiniGIS project to the neutral model).
+- `mgis2x_manager/formats/`: SHP and GeoJSON writers, CRS helpers.
+- `mgis2x_manager/ops/`: naming, filters, semantic diff.
+- `mgis2x_manager/jobs.py`: background job runner (progress, cancel, summary).
+- `mgis2x_manager/export.py`: v0.1 API kept as a thin facade over the modules above.
+- `mgis2x_manager/page.py`, `app.py`, `settings.py`: Flet UI, entry point, settings.
+- `tools/`: operator tools (below).
+
+## Operator tools
+
+Both need Windows, .NET 8 and the vendor DLLs, and only read the projects.
+
+**Inspect the vendor API and projects** (Phase 0 of `docs/SPEC_v0.2.md`):
+
+```bat
+python tools\inspect_vendor.py --dll-dir C:\MGIS\_dll --project D:\p\a.mgis2x --project D:\p\b.mgis2x --out C:\MGIS\inspect
+```
+
+Writes `report.md`, `report.json` and, if protobuf-net can produce it, a `.proto` schema per project. Add `--no-values` to leave out attribute and string values before sharing the report. Add `--write-roundtrip C:\MGIS\roundtrip` to also save each project re-serialised (as `<name>.roundtrip.mgis2x`, never over an existing file or in the project's own folder) so it can be test-opened in MiniGIS.
+
+**Compare two projects:**
+
+```bat
+python tools\mgis_diff.py --dll-dir C:\MGIS\_dll A.mgis2x B.mgis2x
+```
+
+Prints layer, attribute, label and coordinate differences (tolerance 1 mm, `--tol` to change). Exit code 0 = identical, 1 = differences, 2 = error.
 
 ## Licence
 
