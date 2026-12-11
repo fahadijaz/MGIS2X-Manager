@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.0+b1] - 2026-12-11
+
+- Project report: one HTML or Markdown file summarising every layer and field group, with a list of what needs attention.
+  (`project-report-v1`, minor, from 0.6.0+b1)
+
 ## [0.6.0+b1] - 2026-12-11
 
 - Start screen with first-run setup and recent projects, a settings dialog, an EPSG picker, keyboard help, and a theme switch that redraws everything.

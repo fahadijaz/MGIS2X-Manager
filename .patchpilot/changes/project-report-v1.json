@@ -1,0 +1,30 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "project-report-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Project report: one HTML or Markdown file summarising every layer and field group, with a list of what needs attention.",
+  "commit": {
+    "message": "A new Project report button writes one HTML or Markdown file for the open project. It lists every layer with its type, role, object and attribute counts, columns, field group and extent, sums up the field groups, and points out what needs attention: empty or unsupported layers, layers whose object and attribute-row counts differ, and layer names used more than once. The file name carries the project name and a timestamp."
+  },
+  "devlog_note": "First item of milestone M5 in docs/SPEC_v0.2.md. New ops/report.py (collect -> plain data, render_markdown, render_html with escaping and no scripts, run_report as a job; attention items are also reported as job warnings so they show under 'Check' in the result dialog), ui/report_dialog.py (format, folder, extents), project view button and settings key 'report' (last choices, app-wide). Extents load every exportable layer's features, so the job shows per-layer progress and can be cancelled. Verified: 82 passed locally; 112 passed on Windows CI.",
+  "bootstrap_sections": {
+    "Project state": "v0.1 and milestones M1-M4 of docs/SPEC_v0.2.md are on main, plus the first M5 item (project report). Remaining M5 items, in order: export presets, command line, merged exports, GPX and GeoPackage, CSV-WKT for My Maps. Then M6 offline rename. M7-M8 (writing .mgis2x) wait for the operator's inspection reports. Open: field-group rules are defaults until real layer names arrive; M2-M5 have not yet been tried by the operator on real projects. Note: the record kit in this repository is older than the one described in the operator's AgentStartup guidelines (no --preview, --test-cmd or --learnings options); the operator decides whether to update it."
+  },
+  "tests_author": {
+    "summary": "82 passed, 6 skipped",
+    "skipped_reason": "Flet and pyproj are not installed in the Linux workspace; Windows CI ran the full suite: 112 passed"
+  },
+  "created": "2026-12-11T23:13:40Z",
+  "files": [
+    "README.md",
+    "docs/architecture.md",
+    "mgis2x_manager/ops/report.py",
+    "mgis2x_manager/settings.py",
+    "mgis2x_manager/ui/project_view.py",
+    "mgis2x_manager/ui/report_dialog.py",
+    "tests/test_report.py",
+    "tests/test_ui.py",
+    ".patchpilot/changes/project-report-v1.json"
+  ]
+}

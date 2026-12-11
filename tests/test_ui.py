@@ -427,3 +427,25 @@ def test_epsg_picker():
     q.tf.value = '999999'
     val, err = q.get()
     assert val is None and 'Unknown EPSG code 999999' in err  # pyproj is installed where Flet is
+
+
+# --- M5: project report -------------------------------------------------------------
+
+from mgis2x_manager.ui.report_dialog import ReportDialog  # noqa: E402
+
+
+def test_project_report_dialog_and_job(view, tmp_path):
+    view.open_report()
+    assert isinstance(view.page.dialogs[-1], ft.AlertDialog)
+    got = {}
+    d = ReportDialog(view.page, view.t, 5, {}, on_run=lambda o, r: got.update(o=o, r=r))
+    assert d.btn_run.disabled and 'output folder' in d.msg.value
+    d.tf_dir.value = str(tmp_path / 'rep')
+    d._update()
+    assert not d.btn_run.disabled
+    d._run()
+    view._run_report(got['o'], got['r'])
+    assert view.runner.last_result.status == 'ok', view.runner.last_result.error
+    (f,) = os.listdir(tmp_path / 'rep')
+    assert f.startswith('Season_2026_report_') and f.endswith('.html')
+    assert view.settings['report']['out_dir'] == str(tmp_path / 'rep')

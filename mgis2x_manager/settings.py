@@ -28,6 +28,7 @@ DEFAULTS = {
     'group_regex': '',
     'projects': {},  # per-project state, keyed by project_key(path)
     'default_out_dir': '',  # offered in export dialogs until a project has its own
+    'report': {},  # last project-report choices (format, folder, extents)
     'recent': [],  # [{'path', 'name', 'layers', 'opened'}], newest first
 }
 

@@ -162,3 +162,30 @@ Project orientation: see `docs/status.md`.
 Milestone M4 of docs/SPEC_v0.2.md. settings.py: default_out_dir, recent list (add_recent/remove_recent/recent_projects, max 12, 'exists' flag). vendor/clr.check_dll_dir (name check for Modell.dll only; open_project now refuses a folder without it). formats/crs.check_epsg (built-in names for common codes, pyproj for the rest; unknown codes rejected when pyproj is present). ops/groups.parse_role_tokens and validate_regex (pattern must compile and have a group named field). New ui/home.py (setup card, Open, recent rows; missing files listed but not clickable), ui/settings_dialog.py (DLL folder with status, FlightHub import moved here, default output folder, theme, role words with reset, field pattern), ui/epsg.py (EpsgPicker used by the Export and My Maps dialogs). project_view: DLL and project text fields removed from the top bar; Open button picks a file; home/close button; settings and shortcut buttons; open_help; close_project; _populate split out of show_session; _rebuild builds the controls again into the same root (theme colours are fixed at build time) and is used by the theme toggle and after saving settings; default output folder offered in both export dialogs when the project has none remembered. Not done: drag-and-drop of a project file onto the window (Flet has no file-drop target for desktop windows); a filename-template setting (the My Maps dialog remembers its template per project instead). Verified: 79 passed locally; 108 passed on Windows CI with real Flet.
 
 ---
+## 2026-12-11 23:13 — project-report-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Project report: one HTML or Markdown file summarising every layer and field group, with a list of what needs attention.
+
+**Why:** A new Project report button writes one HTML or Markdown file for the open project. It lists every layer with its type, role, object and attribute counts, columns, field group and extent, sums up the field groups, and points out what needs attention: empty or unsupported layers, layers whose object and attribute-row counts differ, and layer names used more than once. The file name carries the project name and a timestamp.
+
+**Files:**
+- `.patchpilot/changes/project-report-v1.json`  `new` → `005723015e241bae`
+- `README.md`  `a391a4c1819c1710` → `67f51c8b07d31a1d`
+- `docs/architecture.md`  `cce9aaab493b8632` → `8b55d84911d16760`
+- `mgis2x_manager/ops/report.py`  `new` → `cc372cc8bd59f12a`
+- `mgis2x_manager/settings.py`  `fc291390ba1d63c2` → `cac62ab46ec9cf95`
+- `mgis2x_manager/ui/project_view.py`  `8f444ee73fa1339f` → `6d1e7734e6815784`
+- `mgis2x_manager/ui/report_dialog.py`  `new` → `f4017fdf89588b8b`
+- `tests/test_report.py`  `new` → `745844b7bd022b4f`
+- `tests/test_ui.py`  `0a9f3532361dfaaf` → `34147a1ae33ed645`
+- `pyproject.toml`  `0.6.0+b1` → `0.7.0+b1`
+
+**Tests:** 82/82 tests · 82 passed, 6 skipped
+
+**Notes:**
+
+First item of milestone M5 in docs/SPEC_v0.2.md. New ops/report.py (collect -> plain data, render_markdown, render_html with escaping and no scripts, run_report as a job; attention items are also reported as job warnings so they show under 'Check' in the result dialog), ui/report_dialog.py (format, folder, extents), project view button and settings key 'report' (last choices, app-wide). Extents load every exportable layer's features, so the job shows per-layer progress and can be cancelled. Verified: 82 passed locally; 112 passed on Windows CI.
+
+---
