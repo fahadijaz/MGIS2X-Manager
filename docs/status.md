@@ -16,31 +16,31 @@ project without any conversation history.
 
 ## What this project is
 
-(Describe in 3-10 sentences: purpose, who uses it, what problem it
-solves.)
+MGIS2X Manager is a Windows desktop app (Python, Flet) for MiniGIS V2 projects (.mgis2x). It started as FlightHub's MGIS Export page, lifted into its own app: it reads projects through the proprietary MiniGIS .NET assemblies (via pythonnet) and exports layers to ESRI Shapefile and GeoJSON. Version 0.2 turns it into a workbench: a layer browser with filters and field groups, KML export for Google My Maps, bulk layer rename via CSV, and rebuilding a project from external layers. The development brief is docs/SPEC_v0.2.md.
 
 ## How it works
 
-(Key components, entry points, external services, major dependencies.)
+See docs/architecture.md. In short: vendor/reader.py deserialises a .mgis2x into MiniGIS_V2.cProject via protobuf-net and converts it into a ProjectSession (neutral model); writers in formats/ turn layers into files; ops/ holds pure logic; jobs.py runs long tasks; page.py is the Flet UI. export.py is a facade keeping the v0.1 API for the current page.
 
 ## History before PatchPilot
 
-(Prior development, prior handoffs, decisions, dead ends.)
+v0.1 was ported from FlightHub (a separate, read-only repository) mgis_export.py and mgis_page.py, with fixes: progress bar scale, CRS labels after reprojection, DBF name clashes, numeric types for Int16/Byte/Decimal, row-count warning, OneDrive warning. M1 refactored the backend without visible change. Before the record kit, changes were merged as pull requests #1-#3 and the CHANGELOG was edited by hand.
 
 ## Known gotchas
 
-(Things that will confuse a new developer. One per line.)
+The vendor DLLs are not in the repository and cannot run in CI; real-data testing is the operator's.
+pythonnet can load the CLR only once per process.
+.NET 7+ is required; DOTNET_ROLL_FORWARD=LatestMajor is set so .NET 8 beats 6.
+Attributes are paired with objects by position until Phase 0 says otherwise.
+Never overwrite a source .mgis2x; never write into FlightHub; never use personal names in the repository.
 
 ## External dependencies
 
-(Services, binaries, data sources. Note anything that is not in the
-repo.)
+MiniGIS vendor DLLs (Modell.dll, protobuf-net, NetTopologySuite, GDAL wrappers): proprietary, supplied by the operator, kept in a git-ignored _dll folder. .NET runtime 8. Python packages: flet 1.0.3, flet-desktop, pythonnet, clr_loader, pyshp, pyproj. Google My Maps (import of KML exports) is checked by the operator.
 
 ## Version control
 
-(How versions are assigned, where they live, and when releases are
-tagged. Once version-control-core ships this section becomes canonical
-and is rewritten rather than edited by hand.)
+Version lives in pyproject.toml and is bumped by the record tool on every recorded change (new files: minor; edits: patch; docs only: build number). CHANGELOG.md and docs/history/ are written by the same tool. The app reads its version from package metadata. GitHub Actions runs the tests on Windows for every push and pull request.
 
 ## Rescue
 
@@ -54,3 +54,7 @@ If PatchPilot itself will not start after an apply:
    Apply the fix package from there.
 5. Nothing was copied or moved out of place. The broken state stays in
    git history and the ledger.
+
+## Project state
+
+v0.1 (standalone exporter) and milestone M1 of the v0.2 spec are on main. M1 split the backend into model / vendor / formats / ops, added the job runner, the semantic diff and the operator tools tools/inspect_vendor.py and tools/mgis_diff.py; the UI is unchanged. Next: M2 layer browser, then M3 KML export, M4 UI polish, M5 read-only extras, M6 offline rename. M7-M8 (writing .mgis2x: rename Save As, rebuild) wait for the operator's inspection reports (Phase 0). Known open problems: none reported.

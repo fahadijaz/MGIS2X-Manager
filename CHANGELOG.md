@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.0+b1] - 2026-12-11
+
+- Normalise line endings across machines and fill in the project status document.
+  (`line-endings-and-status-v1`, minor, from 0.2.0+b1)
+
 ## [0.2.0+b1] - 2026-12-11
 
 - Install the change-record kit and set up the project docs (status, development, architecture, troubleshooting).

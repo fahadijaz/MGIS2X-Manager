@@ -34,3 +34,23 @@ Project orientation: see `docs/status.md`.
 Added .patchpilot/ (record kit, workflow) and AGENTS.md now points to it, keeping the project rules (spec order, no personal names, FlightHub read-only, no vendor DLLs or real data, operator does real-data testing). New docs/development.md, docs/architecture.md, docs/TROUBLESHOOTING.md (troubleshooting moved out of README; README now links to the docs). docs/SPEC_v0.2.md: milestone and definition-of-done lines now refer to the record workflow instead of 'one PR per milestone' and a hand-edited CHANGELOG. mgis2x_manager.__version__ now comes from importlib.metadata (fallback: pyproject.toml via tomllib), because the version is bumped in pyproject.toml by the record tool; test_version.py checks the two agree. Earlier hand-written CHANGELOG lines (0.1.0 and the M1 'Unreleased' list) are kept as they were. Verified with the full test suite on Linux.
 
 ---
+## 2026-12-11 21:12 — line-endings-and-status-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Normalise line endings across machines and fill in the project status document.
+
+**Why:** Files now have the same line endings on every machine (LF, with CRLF kept for Windows batch and PowerShell scripts), so diffs no longer show whole files as changed after a checkout on Windows. The project status document now describes the project, its current state and next steps instead of placeholder text.
+
+**Files:**
+- `.patchpilot/changes/line-endings-and-status-v1.json`  `new` → `8c2014a37a2cebdc`
+- `.gitattributes`  `new` → `07975fd056e92afa`
+- `pyproject.toml`  `0.2.0+b1` → `0.3.0+b1`
+
+**Tests:** 45/45 tests · 45 passed, 4 skipped
+
+**Notes:**
+
+Added .gitattributes (text=auto eol=lf; .bat/.cmd/.ps1 as CRLF) and renormalised the index (no content changes found). docs/status.md: the previous change's bootstrap_sections were not applied because the kit only rewrites sections when docs/status.md already exists; on the first run it writes the template instead. The same sections are sent again here, now that the file exists.
+
+---
