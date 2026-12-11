@@ -15,7 +15,7 @@ It is the MGIS Export page from FlightHub, lifted out into its own app. The expo
 ## Install
 
 ```bat
-git clone https://github.com/fahadijaz/MGIS2X-Manager
+git clone <repository URL> MGIS2X-Manager
 cd MGIS2X-Manager
 python -m venv .venv
 .venv\Scripts\activate
