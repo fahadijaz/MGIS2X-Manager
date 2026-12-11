@@ -1,0 +1,547 @@
+"""Project view: the main screen.
+
+Top: project facts, open bar, actions. Left: filters, field groups,
+selection sets. Centre: layer table. Right: preview. Bottom: selection
+count, progress, cancel, log.
+"""
+from __future__ import annotations
+
+import inspect
+import os
+from datetime import datetime
+
+import flet as ft
+
+from ..jobs import JobRunner
+from ..ops.export_job import run_export
+from ..ops.filter import LayerFilter, apply_filter
+from ..ops.groups import GroupRules, assign_groups, describe_group, plots_and_ab
+from ..ops.selection import Selection
+from ..settings import get_project_state, import_flighthub_settings, set_project_state
+from .common import (Theme, close_dialog, hint, open_folder, pick_file, pick_folder, show_snack)
+from .export_dialog import ExportDialog
+from .filter_panel import FilterPanel
+from .layer_table import LayerTable
+from .preview import PreviewPanel
+
+_LOADED_DLL_DIRS = set()
+
+
+def vendor_loader(dll_dir, path, ctx):
+    """Open a real project: load the DLLs (once per folder), deserialise, read layers."""
+    from ..vendor.clr import load_all_dlls
+    from ..vendor.reader import load_project, read_session
+    key = os.path.normcase(os.path.abspath(dll_dir))
+    if key not in _LOADED_DLL_DIRS:
+        ctx.progress(0.02, 'Loading MiniGIS DLLs')
+        load_all_dlls(dll_dir, ctx.log)
+        _LOADED_DLL_DIRS.add(key)
+    ctx.progress(0.05, 'Reading project file')
+    proj = load_project(path, ctx.log)
+    session = read_session(proj, path=path, should_stop=lambda: ctx.cancelled,
+                           on_progress=lambda d, t: ctx.progress(0.05 + 0.95 * d / max(t, 1),
+                                                                 f'Reading layer {d} of {t}'))
+    ctx.check_cancel()
+    return session
+
+
+class ProjectView:
+    """``loader(dll_dir, path, ctx) -> ProjectSession``; tests pass a fake."""
+
+    def __init__(self, page, settings, save_settings, loader=vendor_loader, runner=None):
+        self.page = page
+        self.settings = settings
+        self._save_settings = save_settings
+        self.loader = loader
+        self.t = Theme(page)
+        self.session = None
+        self.groups = {}
+        self.state = {}
+        self.sel = Selection()
+        self.visible = []
+        self.sort_key, self.ascending = 'index', True
+        self.grouped = False
+        self._typing = False
+        self._last_export = None
+        self.runner = runner or JobRunner(spawn=self._spawn, on_log=self._log,
+                                          on_progress=self._progress, on_finish=self._finished)
+
+    def _spawn(self, fn):
+        try:
+            self.page.run_thread(fn)
+        except Exception:
+            JobRunner._thread(fn)
+
+    # ------------------------------------------------------------------
+    # plumbing
+    # ------------------------------------------------------------------
+    def _update(self):
+        try:
+            self.page.update()
+        except Exception:
+            pass
+
+    def _persist_settings(self):
+        if callable(self._save_settings):
+            try:
+                self._save_settings(self.settings)
+            except Exception as ex:
+                self._log(f'[WARN] Could not save settings: {ex}', True)
+
+    def _save_state(self):
+        if self.session is not None and self.session.path:
+            set_project_state(self.settings, self.session.path, self.state)
+            self._persist_settings()
+
+    def _log(self, msg, is_error=False):
+        t = datetime.now().strftime('%H:%M:%S')
+        color = self.t.error() if is_error else self.t.muted()
+        self.log_view.controls.append(ft.Text(f'[{t}] {msg}', size=10, color=color, selectable=True))
+        if len(self.log_view.controls) > 1000:
+            self.log_view.controls = self.log_view.controls[-1000:]
+        if is_error and not self.log_box.visible:
+            self.log_box.visible = True
+        self._update()
+
+    def _progress(self, fraction, label=''):
+        self.pb.value = fraction
+        if label:
+            self.action.value = label
+        self._update()
+
+    def _set_busy(self, busy):
+        for c in (self.btn_open, self.btn_export):
+            c.disabled = busy or (c is self.btn_export and not self._export_targets())
+        self.btn_cancel.visible = busy
+        self.pb.visible = busy
+        self._update()
+
+    # ------------------------------------------------------------------
+    # layout
+    # ------------------------------------------------------------------
+    def build(self):
+        s = self.settings
+        t = self.t
+        self.title = ft.Text('MGIS2X Manager', size=20, weight=ft.FontWeight.BOLD, color=t.text())
+        self.subtitle = ft.Text('No project open', size=11, color=t.muted())
+        self.btn_theme = ft.IconButton(ft.Icons.LIGHT_MODE if t.dark else ft.Icons.DARK_MODE,
+                                       tooltip='Light / dark', on_click=lambda e: self._toggle_theme())
+        self.tf_dll = ft.TextField(label='MiniGIS DLL folder', value=s.get('mgis_dll', ''), dense=True, expand=2)
+        self.tf_proj = ft.TextField(label='.mgis2x project', value=s.get('mgis_proj', ''), dense=True, expand=3,
+                                    on_submit=lambda e: self.open_project())
+
+        async def _pick_dll(e):
+            p = await pick_folder(self.tf_dll.value)
+            if p:
+                self.tf_dll.value = p
+                self._update()
+
+        async def _pick_proj(e):
+            p = await pick_file(('mgis2x',))
+            if p:
+                self.tf_proj.value = p
+                self.open_project()
+
+        self.btn_open = ft.Button('Open', icon=ft.Icons.FOLDER_OPEN, on_click=lambda e: self.open_project(),
+                                  tooltip='Open the project and list its layers (read-only)')
+        open_row = ft.Row([
+            self.tf_dll, ft.IconButton(ft.Icons.FOLDER_OPEN, tooltip='Choose the DLL folder', on_click=_pick_dll),
+            self.tf_proj, ft.IconButton(ft.Icons.FILE_OPEN, tooltip='Choose a .mgis2x file and open it',
+                                        on_click=_pick_proj),
+            self.btn_open,
+            ft.TextButton('Paths from FlightHub…', icon=ft.Icons.DOWNLOAD, on_click=self._import_fh,
+                          tooltip='Copy the MGIS paths from a FlightHub settings file (only reads it)'),
+        ], spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+
+        self.btn_export = ft.Button('Export…', icon=ft.Icons.SAVE_ALT, disabled=True,
+                                    on_click=lambda e: self.open_export(),
+                                    tooltip='Export the selected layers to Shapefile / GeoJSON (Ctrl+E)')
+        later = 'Coming in a later version'
+        actions = ft.Row([
+            self.btn_export,
+            ft.Button('Export for Google My Maps…', icon=ft.Icons.MAP_OUTLINED, disabled=True, tooltip=later),
+            ft.Button('Rename layers…', icon=ft.Icons.DRIVE_FILE_RENAME_OUTLINE, disabled=True, tooltip=later),
+            ft.Button('Rebuild project…', icon=ft.Icons.BUILD_OUTLINED, disabled=True, tooltip=later),
+            ft.VerticalDivider(width=12),
+            ft.Switch(label='Group by field', value=False, on_change=lambda e: self._set_grouped(bool(e.control.value))),
+            ft.TextButton('Select range', icon=ft.Icons.UNFOLD_MORE,
+                          tooltip='Select every shown layer between the last two you ticked',
+                          on_click=lambda e: self._select_range()),
+            ft.TextButton('Clear selection', icon=ft.Icons.DESELECT, on_click=lambda e: self._clear_selection()),
+        ], spacing=6, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+
+        header = ft.Container(
+            padding=ft.Padding.only(bottom=6),
+            border=ft.Border.only(bottom=ft.BorderSide(1, t.border())),
+            content=ft.Column([
+                ft.Row([ft.Column([self.title, self.subtitle], spacing=0, tight=True, expand=True), self.btn_theme]),
+                open_row,
+                actions,
+            ], spacing=6))
+
+        self.filters = FilterPanel(t, on_change=self.refresh, on_load_set=self._load_set,
+                                   on_save_set=self._save_set, on_delete_set=self._delete_set)
+        self.filters.tf_text.on_focus = lambda e: setattr(self, '_typing', True)
+        self.filters.tf_text.on_blur = lambda e: setattr(self, '_typing', False)
+        self.table = LayerTable(t, on_toggle=self._on_toggle, on_open=self._on_open,
+                                on_group_toggle=self._on_group_toggle, on_group_action=self._on_group_action,
+                                on_sort=self._on_sort, on_select_visible=self._on_select_visible)
+        self.preview = PreviewPanel(t, on_close=self._close_preview, on_set_group=self._set_group)
+        body = ft.Row([
+            self.filters.control,
+            ft.VerticalDivider(width=1),
+            ft.Container(self.table.control, expand=True, padding=ft.Padding.only(left=6, right=6)),
+            self.preview.control,
+        ], expand=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.STRETCH)
+
+        self.sel_text = ft.Text('No layers selected', size=11, color=t.text())
+        self.action = ft.Text('', size=11, color=t.muted(), max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
+        self.pb = ft.ProgressBar(value=0, width=220, visible=False)
+        self.btn_cancel = ft.TextButton('Cancel', icon=ft.Icons.CANCEL, visible=False,
+                                        on_click=lambda e: self._cancel())
+        self.log_view = ft.ListView(spacing=1, auto_scroll=True, expand=True)
+        self.log_box = ft.Container(self.log_view, height=170, visible=False, padding=6, border_radius=6,
+                                    border=ft.Border.all(1, t.border()))
+        footer = ft.Container(
+            padding=ft.Padding.only(top=4),
+            border=ft.Border.only(top=ft.BorderSide(1, t.border())),
+            content=ft.Row([
+                self.sel_text,
+                ft.Container(self.action, expand=True, padding=ft.Padding.only(left=12)),
+                self.pb, self.btn_cancel,
+                ft.TextButton('Log', icon=ft.Icons.TERMINAL, on_click=lambda e: self._toggle_log(),
+                              tooltip='Show or hide the log'),
+            ], spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER))
+
+        try:
+            self.page.on_keyboard_event = self._on_key
+        except Exception:
+            pass
+        self.root = ft.Column([header, body, self.log_box, footer], spacing=6, expand=True)
+        return self.root
+
+    # ------------------------------------------------------------------
+    # opening a project
+    # ------------------------------------------------------------------
+    def open_project(self):
+        if self.runner.busy:
+            return
+        dll = (self.tf_dll.value or '').strip()
+        path = (self.tf_proj.value or '').strip()
+        if not dll or not os.path.isdir(dll):
+            show_snack(self.page, 'Choose the folder with the MiniGIS DLLs first.', ft.Colors.RED_700)
+            return
+        if not path or not os.path.isfile(path):
+            show_snack(self.page, 'Choose an existing .mgis2x file.', ft.Colors.RED_700)
+            return
+        self.settings['mgis_dll'], self.settings['mgis_proj'] = dll, path
+        self._persist_settings()
+        self._pending = None
+        self.action.value = f'Opening {os.path.basename(path)}'
+
+        def work(ctx):
+            self._pending = self.loader(dll, path, ctx)
+            ctx.done(os.path.basename(path), f'{len(self._pending.layers)} layers')
+
+        self._set_busy(True)
+        self.runner.start('Open project', work)
+
+    def show_session(self, session):
+        """Show a loaded project (also used by tests with a fake session)."""
+        self.session = session
+        self.state = get_project_state(self.settings, session.path) if session.path else get_project_state({}, '')
+        rules = GroupRules.from_settings(self.settings)
+        self.groups = assign_groups(session.layers, rules, self.state.get('group_overrides'))
+        self.sel = Selection()
+        n_usable = sum(1 for l in session.layers if l.exportable)
+        name = session.name or os.path.basename(session.path or '') or 'Project'
+        self.title.value = name
+        facts = [f'{len(session.layers)} layers ({n_usable} with geometry)', f'{len(self.groups)} field groups']
+        if session.map_epsg:
+            facts.insert(0, f'EPSG {session.map_epsg}')
+        if session.path:
+            facts.append(session.path)
+        self.subtitle.value = ' · '.join(facts)
+        self.filters.set_groups(list(self.groups), {k: describe_group(v) for k, v in self.groups.items()})
+        self.filters.set_sets(list(self.state['selection_sets']))
+        self.filters.load(LayerFilter.from_dict(self.state.get('filter')))
+        self.table.set_layers(session.layers)
+        self.preview.hide()
+        self.refresh(save=False)
+
+    # ------------------------------------------------------------------
+    # filtering, selection
+    # ------------------------------------------------------------------
+    def refresh(self, save=True):
+        if self.session is None:
+            self._update()
+            return
+        f = self.filters.value()
+        self.visible = apply_filter(self.session.layers, f, self.sel.indices, self.sort_key, self.ascending)
+        self.table.refresh(self.visible, self.sel.indices, self.grouped, self.groups)
+        hidden = self.sel.hidden_count([l.index for l in self.visible])
+        self.filters.set_counter(len(self.visible), len(self.session.layers), len(self.sel), hidden)
+        n = len(self.sel)
+        self.sel_text.value = (f'{n} layer{"s" if n != 1 else ""} selected'
+                               + (f' ({hidden} hidden by filters)' if hidden else '')) if n else 'No layers selected'
+        self.btn_export.disabled = self.runner.busy or not self._export_targets()
+        if save:
+            self.state['filter'] = f.to_dict()
+            self._save_state()
+        self._update()
+
+    def _usable(self, indices):
+        return [i for i in indices if self.session.layer(i).exportable]
+
+    def _on_toggle(self, index, value):
+        self.sel.toggle(index, value)
+        self.refresh(save=False)
+
+    def _on_select_visible(self, value):
+        self.sel.set_many(self._usable(l.index for l in self.visible), value)
+        self.refresh(save=False)
+
+    def _on_group_toggle(self, key, value):
+        self.sel.set_many(self._usable(l.index for l in self.groups.get(key, [])), value)
+        self.refresh(save=False)
+
+    def _on_group_action(self, key, action):
+        members = self.groups.get(key, [])
+        if action == 'expand':
+            self.table.toggle_expanded(key)
+        elif action == 'plots_ab':
+            self.sel.set_many(self._usable(plots_and_ab(members)))
+        elif action == 'all':
+            self.sel.set_many(self._usable(l.index for l in members))
+        self.refresh(save=False)
+
+    def _on_sort(self, key):
+        if key == self.sort_key:
+            self.ascending = not self.ascending
+        else:
+            self.sort_key, self.ascending = key, True
+        self.table.set_sort(self.sort_key, self.ascending)
+        self.refresh(save=False)
+
+    def _set_grouped(self, value):
+        self.grouped = value
+        self.refresh(save=False)
+
+    def _select_range(self):
+        if self.session is None:
+            return
+        added = self.sel.select_range([l.index for l in self.visible if l.exportable])
+        if not added and (self.sel.anchor is None or self.sel.last is None):
+            show_snack(self.page, 'Tick two layers first: the range runs between the last two you ticked.')
+        self.refresh(save=False)
+
+    def _clear_selection(self):
+        self.sel.clear()
+        self.refresh(save=False)
+
+    def select_all_shown(self):
+        if self.session is not None:
+            self._on_select_visible(True)
+
+    # selection sets -----------------------------------------------------
+    def _save_set(self, name):
+        if self.session is None or not len(self.sel):
+            show_snack(self.page, 'Select some layers first.')
+            return
+        self.state['selection_sets'][name] = [self.session.layer(i).source_name for i in sorted(self.sel.indices)]
+        self._save_state()
+        self.filters.set_sets(list(self.state['selection_sets']))
+        self.filters.dd_sets.value = name
+        self.filters.tf_set.value = ''
+        show_snack(self.page, f'Saved "{name}" ({len(self.sel)} layers).')
+        self._update()
+
+    def _load_set(self, name):
+        if self.session is None:
+            return
+        wanted = self.state['selection_sets'].get(name, [])
+        by_name = {l.source_name: l.index for l in self.session.layers}
+        found = [by_name[n] for n in wanted if n in by_name]
+        self.sel.replace(self._usable(found))
+        missing = len(wanted) - len(found)
+        show_snack(self.page, f'Loaded "{name}": {len(found)} layers'
+                   + (f', {missing} no longer in this project' if missing else '') + '.')
+        self.refresh(save=False)
+
+    def _delete_set(self, name):
+        self.state['selection_sets'].pop(name, None)
+        self._save_state()
+        self.filters.set_sets(list(self.state['selection_sets']))
+        self._update()
+
+    # preview and group overrides -----------------------------------------
+    def _on_open(self, index):
+        if self.session is None:
+            return
+        lyr = self.session.layer(index)
+        try:
+            feats = self.session.features(index)
+        except Exception as ex:
+            feats = []
+            self._log(f'[ERROR] Could not read {lyr.name}: {ex}', True)
+        self.preview.show(lyr, feats, self.session.map_epsg)
+        self._update()
+
+    def _close_preview(self):
+        self.preview.hide()
+        self._update()
+
+    def _set_group(self, index, key):
+        lyr = self.session.layer(index)
+        self.state['group_overrides'][lyr.source_name] = key
+        self._save_state()
+        self.groups = assign_groups(self.session.layers, GroupRules.from_settings(self.settings),
+                                    self.state['group_overrides'])
+        current = self.filters.value()
+        self.filters.set_groups(list(self.groups), {k: describe_group(v) for k, v in self.groups.items()})
+        self.filters.load(LayerFilter(text=current.text, types=current.types, min_count=current.min_count,
+                                      max_count=current.max_count, has_attrs=current.has_attrs,
+                                      only_selected=current.only_selected,
+                                      groups=frozenset(g for g in current.groups if g in self.groups)))
+        expanded = set(self.table._expanded)
+        self.table.set_layers(self.session.layers)
+        self.table._expanded = expanded
+        show_snack(self.page, f'{lyr.name} is now in field group "{key}".')
+        self.refresh(save=False)
+
+    # ------------------------------------------------------------------
+    # export
+    # ------------------------------------------------------------------
+    def _export_targets(self):
+        if self.session is None:
+            return []
+        return [self.session.layer(i) for i in sorted(self.sel.indices) if self.session.layer(i).exportable]
+
+    def open_export(self):
+        targets = self._export_targets()
+        if not targets or self.runner.busy:
+            return
+        ExportDialog(self.page, self.t, targets, self.session.map_epsg, self.state.get('export'),
+                     on_run=lambda opts, remembered: self._run_export(targets, opts, remembered)).open()
+
+    def _run_export(self, layers, opts, remembered):
+        self.state['export'] = remembered
+        self._save_state()
+        self._last_export = opts
+        session = self.session
+        self._set_busy(True)
+        self.runner.start('Export', lambda ctx: run_export(session, layers, opts, ctx))
+
+    # ------------------------------------------------------------------
+    # job end
+    # ------------------------------------------------------------------
+    def _cancel(self):
+        self.runner.cancel()
+        self.action.value = 'Cancelling after the current layer…'
+        self._update()
+
+    def _finished(self, result):
+        self.action.value = result.summary()
+        self._set_busy(False)
+        if result.name == 'Open project':
+            if result.status == 'ok' and getattr(self, '_pending', None) is not None:
+                self.show_session(self._pending)
+                self._log(f'[OK] Opened: {len(self._pending.layers)} layers')
+            elif result.status == 'failed':
+                self._result_dialog(result, 'Could not open the project')
+            return
+        self._result_dialog(result)
+        self.refresh(save=False)
+
+    def _result_dialog(self, result, title=None):
+        title = title or {'ok': 'Export finished', 'cancelled': 'Export cancelled',
+                          'failed': 'Export failed'}.get(result.status, result.name)
+        items = [ft.Text(result.summary(), size=12, selectable=True)]
+        for label, entries, color in (('Failed', result.failed, self.t.error()),
+                                      ('Skipped', result.skipped, self.t.warn())):
+            if entries:
+                items.append(ft.Text(label, size=12, weight=ft.FontWeight.BOLD, color=color))
+                items += [ft.Text(f'{n}: {why}', size=11, selectable=True) for n, why in entries[:30]]
+                if len(entries) > 30:
+                    items.append(hint(f'… {len(entries) - 30} more in the log.', self.t))
+        actions = []
+        opts = self._last_export if result.name == 'Export' else None
+        if opts is not None:
+            for d, label in ((opts.geojson_dir, 'Open GeoJSON folder'), (opts.shp_dir, 'Open Shapefile folder')):
+                if d:
+                    actions.append(ft.TextButton(label, icon=ft.Icons.FOLDER_OPEN,
+                                                 on_click=lambda e, p=d: open_folder(p)))
+        log_text = '\n'.join(m for _, m, _ in result.log)
+        actions.append(ft.TextButton('Copy log', icon=ft.Icons.CONTENT_COPY,
+                                     on_click=lambda e: self._copy(log_text)))
+        actions.append(ft.Button('Close', on_click=lambda e: close_dialog(self.page)))
+        dlg = ft.AlertDialog(modal=True, title=ft.Text(title),
+                             content=ft.Container(width=560, content=ft.Column(items, tight=True, spacing=4,
+                                                                                scroll=ft.ScrollMode.AUTO)),
+                             actions=actions)
+        try:
+            self.page.show_dialog(dlg)
+        except Exception:
+            pass
+
+    def _copy(self, text):
+        try:
+            self.page.set_clipboard(text)
+            show_snack(self.page, 'Log copied.')
+        except Exception:
+            pass
+
+    # ------------------------------------------------------------------
+    # misc
+    # ------------------------------------------------------------------
+    def _toggle_log(self):
+        self.log_box.visible = not self.log_box.visible
+        self._update()
+
+    def _toggle_theme(self):
+        dark = not self.t.dark
+        self.page.theme_mode = ft.ThemeMode.DARK if dark else ft.ThemeMode.LIGHT
+        self.settings['theme'] = 'dark' if dark else 'light'
+        self.btn_theme.icon = ft.Icons.LIGHT_MODE if dark else ft.Icons.DARK_MODE
+        self._persist_settings()
+        self._update()
+
+    async def _import_fh(self, e):
+        p = await pick_file(('json',))
+        if not p:
+            return
+        try:
+            got = import_flighthub_settings(p)
+        except Exception as ex:
+            show_snack(self.page, f'Import failed: {ex}', ft.Colors.RED_700)
+            return
+        if not got:
+            show_snack(self.page, 'No MGIS paths found in that file.', ft.Colors.AMBER_800)
+            return
+        if got.get('mgis_dll'):
+            self.tf_dll.value = got['mgis_dll']
+        if got.get('mgis_proj'):
+            self.tf_proj.value = got['mgis_proj']
+        self.settings.update(got)
+        self._persist_settings()
+        show_snack(self.page, f'Imported {len(got)} path(s) from FlightHub.')
+        self._update()
+
+    def _on_key(self, e):
+        key = (getattr(e, 'key', '') or '').upper()
+        if getattr(e, 'ctrl', False):
+            if key == 'A' and not self._typing:
+                self.select_all_shown()
+            elif key == 'E':
+                self.open_export()
+            elif key == 'F':
+                async def _focus():
+                    r = self.filters.tf_text.focus()
+                    if inspect.isawaitable(r):
+                        await r
+                try:
+                    self.page.run_task(_focus)
+                except Exception:
+                    pass
+        elif key == 'ESCAPE' and self.preview.index is not None:
+            self._close_preview()

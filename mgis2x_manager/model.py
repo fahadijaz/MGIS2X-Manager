@@ -63,6 +63,11 @@ class Layer:
         return self.db_rows > 0
 
     @property
+    def is_label(self) -> bool:
+        """Layer of MiniGIS label objects (read as points)."""
+        return 'cGeolabel' in (self.first_type or '')
+
+    @property
     def exportable(self) -> bool:
         return self.geom_type in GEOM_TYPES
 
