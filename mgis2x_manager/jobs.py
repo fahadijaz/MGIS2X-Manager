@@ -28,6 +28,7 @@ class JobResult:
     done: list = field(default_factory=list)      # [(item, message)]
     skipped: list = field(default_factory=list)   # [(item, reason)]
     failed: list = field(default_factory=list)    # [(item, reason)]
+    warnings: list = field(default_factory=list)  # [(item, message)]: done, but worth checking
     error: str = ''
     log: list = field(default_factory=list)       # [(timestamp, message, is_error)]
     started: float = 0.0
@@ -45,6 +46,8 @@ class JobResult:
             parts.append(f'{len(self.skipped)} skipped')
         if self.failed:
             parts.append(f'{len(self.failed)} failed')
+        if self.warnings:
+            parts.append(f'{len(self.warnings)} to check')
         line = f'{self.name}{head}: ' + ', '.join(parts) + f' ({self.duration:.1f} s)'
         if self.error:
             line += f'. Error: {self.error}'
@@ -90,6 +93,11 @@ class JobContext:
 
     def fail(self, item, reason: str = '') -> None:
         self._r.failed.append((item, reason))
+
+    def warn(self, item, message: str) -> None:
+        """Something that worked but the user should check."""
+        self._r.warnings.append((item, message))
+        self.log(f'[CHECK] {item}: {message}', True)
 
     @property
     def cancelled(self) -> bool:

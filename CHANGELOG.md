@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.5.0+b1] - 2026-12-11
+
+- KML export of selected polygon layers for Google My Maps: plots per field, or one file of field outlines built from each layer's corners.
+  (`mymaps-kml-export-v1`, minor, from 0.4.0+b1)
+
 ## [0.4.0+b1] - 2026-12-11
 
 - Replace the single export page with a layer browser: live filters, field groups, selection and selection sets, preview, and an Export dialog.

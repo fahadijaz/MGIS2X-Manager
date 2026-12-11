@@ -14,12 +14,14 @@ import flet as ft
 
 from ..jobs import JobRunner
 from ..ops.export_job import run_export
+from ..ops.mymaps_job import output_dir, run_mymaps
 from ..ops.filter import LayerFilter, apply_filter
 from ..ops.groups import GroupRules, assign_groups, describe_group, plots_and_ab
 from ..ops.selection import Selection
 from ..settings import get_project_state, import_flighthub_settings, set_project_state
 from .common import (Theme, close_dialog, hint, open_folder, pick_file, pick_folder, show_snack)
 from .export_dialog import ExportDialog
+from .mymaps_dialog import HOW_TO, MyMapsDialog
 from .filter_panel import FilterPanel
 from .layer_table import LayerTable
 from .preview import PreviewPanel
@@ -62,7 +64,8 @@ class ProjectView:
         self.sort_key, self.ascending = 'index', True
         self.grouped = False
         self._typing = False
-        self._last_export = None
+        self._last_folders = []
+        self._last_note = ''
         self.runner = runner or JobRunner(spawn=self._spawn, on_log=self._log,
                                           on_progress=self._progress, on_finish=self._finished)
 
@@ -110,8 +113,9 @@ class ProjectView:
         self._update()
 
     def _set_busy(self, busy):
-        for c in (self.btn_open, self.btn_export):
-            c.disabled = busy or (c is self.btn_export and not self._export_targets())
+        self.btn_open.disabled = busy
+        self.btn_export.disabled = busy or not self._export_targets()
+        self.btn_mymaps.disabled = busy or not self._polygon_targets()
         self.btn_cancel.visible = busy
         self.pb.visible = busy
         self._update()
@@ -156,10 +160,13 @@ class ProjectView:
         self.btn_export = ft.Button('Export…', icon=ft.Icons.SAVE_ALT, disabled=True,
                                     on_click=lambda e: self.open_export(),
                                     tooltip='Export the selected layers to Shapefile / GeoJSON (Ctrl+E)')
+        self.btn_mymaps = ft.Button('Export for Google My Maps…', icon=ft.Icons.MAP_OUTLINED, disabled=True,
+                                    on_click=lambda e: self.open_mymaps(),
+                                    tooltip='KML of the selected polygon layers: plots per field, or field outlines (Ctrl+M)')
         later = 'Coming in a later version'
         actions = ft.Row([
             self.btn_export,
-            ft.Button('Export for Google My Maps…', icon=ft.Icons.MAP_OUTLINED, disabled=True, tooltip=later),
+            self.btn_mymaps,
             ft.Button('Rename layers…', icon=ft.Icons.DRIVE_FILE_RENAME_OUTLINE, disabled=True, tooltip=later),
             ft.Button('Rebuild project…', icon=ft.Icons.BUILD_OUTLINED, disabled=True, tooltip=later),
             ft.VerticalDivider(width=12),
@@ -285,6 +292,7 @@ class ProjectView:
         self.sel_text.value = (f'{n} layer{"s" if n != 1 else ""} selected'
                                + (f' ({hidden} hidden by filters)' if hidden else '')) if n else 'No layers selected'
         self.btn_export.disabled = self.runner.busy or not self._export_targets()
+        self.btn_mymaps.disabled = self.runner.busy or not self._polygon_targets()
         if save:
             self.state['filter'] = f.to_dict()
             self._save_state()
@@ -427,10 +435,33 @@ class ProjectView:
     def _run_export(self, layers, opts, remembered):
         self.state['export'] = remembered
         self._save_state()
-        self._last_export = opts
+        self._last_folders = [(label, d) for d, label in ((opts.geojson_dir, 'Open GeoJSON folder'),
+                                                         (opts.shp_dir, 'Open Shapefile folder')) if d]
+        self._last_note = ''
         session = self.session
         self._set_busy(True)
         self.runner.start('Export', lambda ctx: run_export(session, layers, opts, ctx))
+
+    def _polygon_targets(self):
+        return [l for l in self._export_targets() if l.geom_type == 'polygon']
+
+    def open_mymaps(self):
+        targets = self._export_targets()
+        if not self._polygon_targets() or self.runner.busy:
+            return
+        name = self.session.name or os.path.splitext(os.path.basename(self.session.path or ''))[0] or 'project'
+        MyMapsDialog(self.page, self.t, targets, name, self.session.map_epsg, self.state.get('mymaps'),
+                     on_run=lambda opts, remembered: self._run_mymaps(targets, opts, remembered)).open()
+
+    def _run_mymaps(self, layers, opts, remembered):
+        self.state['mymaps'] = remembered
+        self._save_state()
+        now = datetime.now()
+        self._last_folders = [('Open folder', output_dir(opts, now))]
+        self._last_note = HOW_TO
+        session = self.session
+        self._set_busy(True)
+        self.runner.start('My Maps export', lambda ctx: run_mymaps(session, layers, opts, ctx, now=now))
 
     # ------------------------------------------------------------------
     # job end
@@ -454,23 +485,24 @@ class ProjectView:
         self.refresh(save=False)
 
     def _result_dialog(self, result, title=None):
-        title = title or {'ok': 'Export finished', 'cancelled': 'Export cancelled',
-                          'failed': 'Export failed'}.get(result.status, result.name)
+        title = title or f'{result.name} ' + {'ok': 'finished', 'cancelled': 'cancelled',
+                                               'failed': 'failed'}.get(result.status, '')
         items = [ft.Text(result.summary(), size=12, selectable=True)]
         for label, entries, color in (('Failed', result.failed, self.t.error()),
-                                      ('Skipped', result.skipped, self.t.warn())):
+                                      ('Check', result.warnings, self.t.warn()),
+                                      ('Skipped', result.skipped, self.t.muted())):
             if entries:
                 items.append(ft.Text(label, size=12, weight=ft.FontWeight.BOLD, color=color))
                 items += [ft.Text(f'{n}: {why}', size=11, selectable=True) for n, why in entries[:30]]
                 if len(entries) > 30:
                     items.append(hint(f'… {len(entries) - 30} more in the log.', self.t))
+        if self._last_note and result.status == 'ok':
+            items.append(hint(self._last_note, self.t))
         actions = []
-        opts = self._last_export if result.name == 'Export' else None
-        if opts is not None:
-            for d, label in ((opts.geojson_dir, 'Open GeoJSON folder'), (opts.shp_dir, 'Open Shapefile folder')):
-                if d:
-                    actions.append(ft.TextButton(label, icon=ft.Icons.FOLDER_OPEN,
-                                                 on_click=lambda e, p=d: open_folder(p)))
+        if result.name != 'Open project':
+            for label, d in self._last_folders:
+                actions.append(ft.TextButton(label, icon=ft.Icons.FOLDER_OPEN,
+                                             on_click=lambda e, p=d: open_folder(p)))
         log_text = '\n'.join(m for _, m, _ in result.log)
         actions.append(ft.TextButton('Copy log', icon=ft.Icons.CONTENT_COPY,
                                      on_click=lambda e: self._copy(log_text)))
@@ -534,6 +566,8 @@ class ProjectView:
                 self.select_all_shown()
             elif key == 'E':
                 self.open_export()
+            elif key == 'M':
+                self.open_mymaps()
             elif key == 'F':
                 async def _focus():
                     r = self.filters.tf_text.focus()

@@ -96,3 +96,34 @@ Project orientation: see `docs/status.md`.
 Milestone M2 of docs/SPEC_v0.2.md. New pure modules: ops/groups.py (field key = normalised name minus role words, or regex group 'field'; roles; per-layer overrides keyed by raw layer name), ops/selection.py (selection with anchor/last for range select), ops/filter.py LayerFilter/apply_filter (word AND, -exclusion, type incl. 'label' via Layer.is_label, groups, inclusive count range, attributes, only selected; stable sorts), ops/export_job.py (ExportOptions, plan_summary, run_export through JobContext), ops/sketch.py (fit geometry into the preview box). settings.py: per-project state (filter, selection_sets, group_overrides, export) keyed by normalised path. vendor/reader.read_session gained on_progress. New ui/ package: project_view (open via injectable loader, JobRunner for open/export, result dialog with open-folder and copy-log, Ctrl+A/E/F, Esc), layer_table (rows built once; flat or grouped with group checkbox, expand, 'Plots + AB lines'), filter_panel, preview (flet.canvas sketch, DataTable of first 200 rows, group override), export_dialog (EPSG presets, OneDrive warning, live plan summary). page.py and tests/test_page.py removed; export.py stays as a facade used only by tests. Not done here: Home screen, recent projects, settings screen, first-run setup (M4); progressive table filling while layers load (table fills when loading finishes; progress shows per layer). Verified: 59 passed locally (UI tests skip without Flet); 78 passed on Windows CI including tests/test_ui.py with real Flet.
 
 ---
+## 2026-12-11 22:57 — mymaps-kml-export-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** KML export of selected polygon layers for Google My Maps: plots per field, or one file of field outlines built from each layer's corners.
+
+**Why:** Selected polygon layers can now be exported as KML for Google My Maps. Plots per field writes one file per layer with every plot, named from the MiniGIS label or an attribute; field outlines writes one file with one polygon per layer, the smallest rectangle around its plots (its four corners, even for a rotated field) or the convex hull, named after the layer, so all fields end up in a single My Maps layer. AB lines are never included. Files carry a timestamp in their names, large layers are split to stay under My Maps' import limits, and outlines much larger than their plots are flagged for checking.
+
+**Files:**
+- `.patchpilot/changes/mymaps-kml-export-v1.json`  `new` → `c5adeb7630a31536`
+- `README.md`  `d6c857420414da3c` → `44e1b07c38969767`
+- `docs/architecture.md`  `7fd7ed51e9c22e04` → `bdc64f4bc2cfbb38`
+- `mgis2x_manager/formats/kml.py`  `new` → `da2085cef3fe1711`
+- `mgis2x_manager/jobs.py`  `0324d5d4781fc7fd` → `b029e26386ef1e1d`
+- `mgis2x_manager/ops/mymaps_job.py`  `new` → `a01b84fee11704d8`
+- `mgis2x_manager/ops/naming.py`  `d255f35138624fb7` → `9493f9f8ab2c4996`
+- `mgis2x_manager/ops/outline.py`  `new` → `7019262249557bed`
+- `mgis2x_manager/settings.py`  `aaa1f2e7bb08f393` → `e0b1caf1c3dbf52e`
+- `mgis2x_manager/ui/mymaps_dialog.py`  `new` → `6f7e2fff76311b41`
+- `mgis2x_manager/ui/project_view.py`  `a17bf459ac2543da` → `0de9487b4e1e14e5`
+- `tests/test_mymaps.py`  `new` → `5d01efdacc396d01`
+- `tests/test_ui.py`  `2de7a8ea70be2994` → `6f230dd31372c3b8`
+- `pyproject.toml`  `0.4.0+b1` → `0.5.0+b1`
+
+**Tests:** 75/75 tests · 75 passed, 6 skipped
+
+**Notes:**
+
+Milestone M3 of docs/SPEC_v0.2.md. New: ops/outline.py (monotone-chain convex hull, rotating-calipers minimum-area rectangle, shoelace area, fit check outline/plot area > 1.5), formats/kml.py (aabbggrr colours, shared styles, Placemark with ExtendedData, chunking at 2,000 placemarks or 5 MB unzipped, _partN files, optional KMZ with doc.kml), ops/naming.render_template/unique_stem ({project},{layer},{field},{date},{time},{n}), ops/mymaps_job.py (MyMapsOptions, plan_summary, run_mymaps; polygon layers only, lines and points reported as skipped; outlines computed in the source CRS and only their corners reprojected to EPSG:4326), ui/mymaps_dialog.py (mode radio, plot-name source incl. attributes, outline method, folder, filename template, timestamped subfolder, advanced: source EPSG, decimals, attributes, KMZ). jobs.py: JobResult.warnings + JobContext.warn for done-but-check items, shown under 'Check' in the result dialog. Project view: Export for Google My Maps button (enabled when a polygon layer is selected), Ctrl+M, per-project memory of the dialog choices, result dialog generalised (folders and how-to note per job). Not included: CSV with WKT (P1 extra in the spec). Verified: 75 passed locally (UI and pyproj tests skip without those packages); 98 passed on Windows CI. The first CI run caught area_ha rounded to 3 decimals; now 4 (1 m2).
+
+---
