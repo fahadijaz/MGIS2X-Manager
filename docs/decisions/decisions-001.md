@@ -8,3 +8,11 @@ Every change is committed through the record kit in .patchpilot/kit/. The versio
 
 ---
 
+## D2 — Layer browser replaces the export page; range selection by button
+
+*2026-12-11*
+
+The v0.1 form-style page is replaced by a project view whose centre is the layer table; export became a dialog acting on the selection, so every later task (My Maps, rename, rebuild) starts from a selection too. Flet click events carry no modifier keys, so shift-click ranges are not possible; a 'Select range' button selects every shown layer between the last two ticked rows instead. Rejected: tracking Shift through keyboard events (Flet reports key-down only, so the released state is unknown). Field groups default to removing role words (ab, abline, ablinje, ruter, plots, polygon, grense, boundary, ...) from the normalised layer name, with a regex option and per-layer overrides saved per project, until real layer names are available to tune the rules.
+
+---
+

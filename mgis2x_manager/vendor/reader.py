@@ -348,11 +348,13 @@ def _map_epsg(proj) -> Optional[int]:
 
 
 def read_session(proj, path: str = '',
-                 should_stop: Optional[Callable[[], bool]] = None) -> ProjectSession:
+                 should_stop: Optional[Callable[[], bool]] = None,
+                 on_progress: Optional[Callable[[int, int], None]] = None) -> ProjectSession:
     """Build a :class:`ProjectSession` from a loaded vendor project.
 
     Every layer is enumerated once. The raw objects are cached so
     ``session.features(i)`` does not read the layer a second time.
+    ``on_progress(done, total)`` is called after each layer.
     """
     try:
         name = str(proj.get_Name())
@@ -371,6 +373,8 @@ def read_session(proj, path: str = '',
         session.layers.append(lyr)
         raw[i] = objs
         tables[i] = vl
+        if on_progress is not None:
+            on_progress(i + 1, total)
 
     def _load(index):
         lyr = session.layer(index)

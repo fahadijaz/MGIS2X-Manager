@@ -35,7 +35,9 @@ Real-data checks (vendor DLLs, real projects, MiniGIS, Google My Maps) are done 
 - **FlightHub is read-only.** Its code may be read for reference; nothing is ever written to it.
 - **Never commit** vendor DLLs, `.mgis2x` projects or other real data.
 - **Never overwrite a source `.mgis2x`.** Writes are Save As to a new file, verified by reloading.
-- Backends (`model`, `vendor`, `formats`, `ops`, `jobs`) import nothing from Flet, so their tests run anywhere. Only `page.py` and `app.py` import Flet.
+- Backends (`model`, `vendor`, `formats`, `ops`, `jobs`) import nothing from Flet, so their tests run anywhere. Only `ui/` and `app.py` import Flet.
+- UI tests (`tests/test_ui.py`) build the real Flet controls against a stub page with synchronous jobs and fake projects; they run where Flet is installed (Windows CI). Views take a `loader` and a `runner` so tests never need .NET.
+- Flet events carry no modifier keys for clicks, so shift-click range selection is not possible; the browser has a **Select range** button instead.
 - Flet is pinned to 1.0.3 because its API changes between releases.
 - Extend `tests/fakes.py` rather than mocking .NET objects ad hoc.
 - Every change is recorded and committed with `python .patchpilot/kit/patchpilot_record.py`; see `.patchpilot/AGENT_WORKFLOW.md`. The version in `pyproject.toml`, `CHANGELOG.md`, `docs/history/` and `docs/decisions/` are written by that tool, never by hand. The app reads its version from package metadata.

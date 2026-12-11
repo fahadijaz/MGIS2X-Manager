@@ -24,6 +24,16 @@ DEFAULTS = {
     'mgis_shp': '',
     'mgis_geo': '',
     'theme': 'system',  # 'light' | 'dark' | 'system'
+    'group_role_tokens': None,  # None = built-in list (ops.groups.DEFAULT_ROLE_TOKENS)
+    'group_regex': '',
+    'projects': {},  # per-project state, keyed by project_key(path)
+}
+
+PROJECT_DEFAULTS = {
+    'filter': {},
+    'selection_sets': {},   # name -> [raw layer names]
+    'group_overrides': {},  # raw layer name -> group key
+    'export': {},           # last export choices (folders, EPSG, ...)
 }
 
 FLIGHTHUB_KEYS = ('mgis_dll', 'mgis_proj', 'mgis_shp', 'mgis_geo')
@@ -87,3 +97,23 @@ def import_flighthub_settings(path: str) -> dict:
         raise ValueError('not a FlightHub settings file (expected a JSON object)')
     return {k: data[k] for k in FLIGHTHUB_KEYS
             if isinstance(data.get(k), str) and data[k].strip()}
+
+
+def project_key(path: str) -> str:
+    """Stable key for a project path (case- and separator-insensitive on Windows)."""
+    return os.path.normcase(os.path.abspath(path)) if path else ''
+
+
+def get_project_state(settings: dict, path: str) -> dict:
+    """Copy of the saved state for one project, with defaults filled in."""
+    saved = (settings.get('projects') or {}).get(project_key(path)) or {}
+    out = {k: (dict(v) if isinstance(v, dict) else v) for k, v in PROJECT_DEFAULTS.items()}
+    out.update({k: v for k, v in saved.items() if k in PROJECT_DEFAULTS})
+    return out
+
+
+def set_project_state(settings: dict, path: str, state: dict) -> None:
+    """Store one project's state in ``settings`` (call save_settings after)."""
+    projects = dict(settings.get('projects') or {})
+    projects[project_key(path)] = {k: state.get(k, PROJECT_DEFAULTS[k]) for k in PROJECT_DEFAULTS}
+    settings['projects'] = projects

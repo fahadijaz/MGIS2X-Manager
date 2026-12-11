@@ -54,3 +54,45 @@ Project orientation: see `docs/status.md`.
 Added .gitattributes (text=auto eol=lf; .bat/.cmd/.ps1 as CRLF) and renormalised the index (no content changes found). docs/status.md: the previous change's bootstrap_sections were not applied because the kit only rewrites sections when docs/status.md already exists; on the first run it writes the template instead. The same sections are sent again here, now that the file exists.
 
 ---
+## 2026-12-11 21:23 — layer-browser-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Replace the single export page with a layer browser: live filters, field groups, selection and selection sets, preview, and an Export dialog.
+
+**Why:** The app now opens to a layer browser instead of the long export form. Opening a project lists every layer once; filters apply as you type, layers of the same field are grouped so a field's plots and AB lines can be selected together, a clicked layer shows a sketch, its labels and attributes, and named selections, filters and field-group changes are remembered per project. Shapefile and GeoJSON export moved into an Export dialog that works on the selected layers and ends with a summary of what was written, skipped or failed.
+
+**Files:**
+- `.patchpilot/changes/layer-browser-v1.json`  `new` → `d62d06a484fe02c4`
+- `README.md`  `e58aba08338e81dd` → `d6c857420414da3c`
+- `docs/architecture.md`  `b3a8a989164b69e3` → `7fd7ed51e9c22e04`
+- `docs/development.md`  `efe08fdf55951273` → `e97d0af07baf2dc0`
+- `mgis2x_manager/app.py`  `6d8a9d9f27d0afa5` → `0b3fb6617c70583e`
+- `mgis2x_manager/model.py`  `db0efcc5c9652e4e` → `2eb662ad6ad75b9b`
+- `mgis2x_manager/ops/export_job.py`  `new` → `9184c44e45f54ea1`
+- `mgis2x_manager/ops/filter.py`  `ea7689c0d1d94ca8` → `a72d01bd742ef18c`
+- `mgis2x_manager/ops/groups.py`  `new` → `0e29174268f7719d`
+- `mgis2x_manager/ops/selection.py`  `new` → `57ed7b1527d73bd3`
+- `mgis2x_manager/ops/sketch.py`  `new` → `97657a44f25d0aad`
+- `mgis2x_manager/page.py`  `01889bbdbb6a4c36` → `deleted`
+- `mgis2x_manager/settings.py`  `12929359a8aa2dc6` → `aaa1f2e7bb08f393`
+- `mgis2x_manager/ui/__init__.py`  `new` → `9a801f34fce1a2bd`
+- `mgis2x_manager/ui/common.py`  `new` → `a1354456ed744c7e`
+- `mgis2x_manager/ui/export_dialog.py`  `new` → `1f5b27b230e05d73`
+- `mgis2x_manager/ui/filter_panel.py`  `new` → `f0b27cea54eb011a`
+- `mgis2x_manager/ui/layer_table.py`  `new` → `47e2b12f11a9f321`
+- `mgis2x_manager/ui/preview.py`  `new` → `3edc97662bcfb60c`
+- `mgis2x_manager/ui/project_view.py`  `new` → `a17bf459ac2543da`
+- `mgis2x_manager/vendor/reader.py`  `7ae3eaf00917a15f` → `c70f966ef4b6ef6e`
+- `tests/test_browser_ops.py`  `new` → `6e2cd4d25a55ced1`
+- `tests/test_page.py`  `8d3c569d6edeb5f2` → `deleted`
+- `tests/test_ui.py`  `new` → `2de7a8ea70be2994`
+- `pyproject.toml`  `0.3.0+b1` → `0.4.0+b1`
+
+**Tests:** 59/59 tests · 59 passed, 5 skipped
+
+**Notes:**
+
+Milestone M2 of docs/SPEC_v0.2.md. New pure modules: ops/groups.py (field key = normalised name minus role words, or regex group 'field'; roles; per-layer overrides keyed by raw layer name), ops/selection.py (selection with anchor/last for range select), ops/filter.py LayerFilter/apply_filter (word AND, -exclusion, type incl. 'label' via Layer.is_label, groups, inclusive count range, attributes, only selected; stable sorts), ops/export_job.py (ExportOptions, plan_summary, run_export through JobContext), ops/sketch.py (fit geometry into the preview box). settings.py: per-project state (filter, selection_sets, group_overrides, export) keyed by normalised path. vendor/reader.read_session gained on_progress. New ui/ package: project_view (open via injectable loader, JobRunner for open/export, result dialog with open-folder and copy-log, Ctrl+A/E/F, Esc), layer_table (rows built once; flat or grouped with group checkbox, expand, 'Plots + AB lines'), filter_panel, preview (flet.canvas sketch, DataTable of first 200 rows, group override), export_dialog (EPSG presets, OneDrive warning, live plan summary). page.py and tests/test_page.py removed; export.py stays as a facade used only by tests. Not done here: Home screen, recent projects, settings screen, first-run setup (M4); progressive table filling while layers load (table fills when loading finishes; progress shows per layer). Verified: 59 passed locally (UI tests skip without Flet); 78 passed on Windows CI including tests/test_ui.py with real Flet.
+
+---

@@ -20,7 +20,7 @@ MGIS2X Manager is a Windows desktop app (Python, Flet) for MiniGIS V2 projects (
 
 ## How it works
 
-See docs/architecture.md. In short: vendor/reader.py deserialises a .mgis2x into MiniGIS_V2.cProject via protobuf-net and converts it into a ProjectSession (neutral model); writers in formats/ turn layers into files; ops/ holds pure logic; jobs.py runs long tasks; page.py is the Flet UI. export.py is a facade keeping the v0.1 API for the current page.
+See docs/architecture.md. vendor/reader.py deserialises a .mgis2x into MiniGIS_V2.cProject via protobuf-net and converts it into a ProjectSession (neutral model, each layer read once, features on demand). ops/ holds pure logic (filters, field groups, selection, export job, sketch, diff); formats/ writes files; jobs.py runs open/export in the background. ui/project_view.py is the main screen; app.py starts it. export.py is a facade kept for the v0.1 tests.
 
 ## History before PatchPilot
 
@@ -57,4 +57,4 @@ If PatchPilot itself will not start after an apply:
 
 ## Project state
 
-v0.1 (standalone exporter) and milestone M1 of the v0.2 spec are on main. M1 split the backend into model / vendor / formats / ops, added the job runner, the semantic diff and the operator tools tools/inspect_vendor.py and tools/mgis_diff.py; the UI is unchanged. Next: M2 layer browser, then M3 KML export, M4 UI polish, M5 read-only extras, M6 offline rename. M7-M8 (writing .mgis2x: rename Save As, rebuild) wait for the operator's inspection reports (Phase 0). Known open problems: none reported.
+v0.1, M1 (backend split, job runner, diff, operator tools) and M2 (layer browser) of docs/SPEC_v0.2.md are on main. The app opens to a project view: open bar, actions, filter panel, layer table (flat or grouped by field), preview panel, Export dialog. Next: M3 KML export for Google My Maps (plots per field, or one file of field outlines; never AB lines), then M4 UI polish (home screen, recent projects, settings, first-run setup), M5 read-only extras, M6 offline rename. M7-M8 (writing .mgis2x) wait for the operator's inspection reports. Open: field-group rules are defaults until real layer names are supplied; nothing in M2 has been tried against real projects yet.

@@ -34,13 +34,18 @@ or `python -m mgis2x_manager`.
 
 ## Use
 
-1. **Project:** choose the DLL folder and the `.mgis2x` file, then **Load Project** and **Scan Geometry**. The project file is opened read-only with shared access, so it can stay open in MiniGIS. Already set up in FlightHub? **Import paths from FlightHub…** copies the four MGIS paths from its `uav_app_settings.json` (that file is only read).
-2. **Outputs:** tick SHP and/or GeoJSON and pick a folder for each. Avoid OneDrive folders; the app warns if you pick one.
-3. **Options / Filters:** geometry types, SRC/DST EPSG (leave DST blank for no reprojection), split by geometry type, only layers with DB rows, object-count limits (strictly more than / fewer than), name substring.
-4. **Layers:** **Preview selection** marks the layers the current settings will export.
-5. **Run Export.** Cancel stops after the layer in progress.
+1. **Open a project:** choose the DLL folder and a `.mgis2x` file (picking the file opens it), or press **Open**. The project is read once, read-only and with shared access, so it can stay open in MiniGIS. Already set up in FlightHub? **Paths from FlightHub…** copies the MGIS paths from its `uav_app_settings.json` (that file is only read).
+2. **Find layers:** the table lists every layer with its type, object count, attribute columns and field group. Filters on the left apply as you type:
+   - *Name contains*: all words must match; `-word` excludes (`vollebekk -old`).
+   - *Types*: point, line, polygon, label.
+   - *Min / max objects*, *with / without attributes*, *only selected*.
+   - *Field groups*: layers that belong to the same field (for example `Vollebekk_2026_ruter` and `Vollebekk_2026_AB` both belong to `vollebekk_2026`).
+   Click a column header to sort. **Group by field** shows one row per field; its **Plots + AB lines** button selects that field's plot polygons and AB lines in one click.
+3. **Select:** tick rows, or the header box for every shown layer (Ctrl+A). **Select range** ticks every shown layer between the last two you ticked. Selected layers stay selected when a filter hides them; the bottom bar says how many are hidden. Save a selection under a name (**Selection sets**) to reload it later for this project.
+4. **Check a layer:** click a row to see a sketch of its shapes, its extent, labels and the first 200 attribute rows. The preview also lets you move a layer to another field group; that choice is saved for the project.
+5. **Export…** (Ctrl+E): GeoJSON and/or Shapefile for the selected layers, one file per layer. The dialog shows what will be written before you run it; reprojection, subfolders per geometry type and `.prj` options are under *Advanced*. Avoid OneDrive folders; the app warns if you pick one. Cancel stops after the layer in progress, and a summary lists what was written, skipped or failed.
 
-One `.shp` set or one `.geojson` per layer, named after the layer. Each feature carries the layer's attribute-table row plus a `_label` field with the MiniGIS label text.
+Each feature carries the layer's attribute-table row plus a `_label` field with the MiniGIS label text. Filters, selection sets, field-group changes and export choices are remembered per project.
 
 Settings are saved to `%APPDATA%\MGIS2X-Manager\settings.json`. Set `MGIS2X_SETTINGS` to use another file.
 
@@ -55,8 +60,8 @@ Settings are saved to `%APPDATA%\MGIS2X-Manager\settings.json`. Set `MGIS2X_SETT
 | Object count ≠ DB row count | Silent | Warning (attributes are paired by position) |
 | Output under OneDrive | Not checked | Warning |
 | Header | Scrolls away | Stays fixed |
-| Layer overview | Summary line only | Table with filter preview |
-| "Unknown" / "Empty" geometry checkboxes | Present (such layers always fail or are skipped) | Removed; still counted in the scan summary |
+| Layer overview | Summary line only | Layer browser: live filters, field groups, selection, preview |
+| Empty / unsupported layers | Selectable (always fail or are skipped) | Listed greyed out, not selectable |
 
 Everything else (how layers are read, filter rules, coordinate transform, field types for Int32/Int64/Double, `_label`, file naming) matches FlightHub.
 
@@ -73,10 +78,10 @@ Layout:
 - `mgis2x_manager/model.py`: neutral layer model (`Feature`, `Column`, `Layer`, `ProjectSession`). No .NET, no UI.
 - `mgis2x_manager/vendor/`: `clr.py` (CLR start-up, DLL loading), `reader.py` (MiniGIS project to the neutral model).
 - `mgis2x_manager/formats/`: SHP and GeoJSON writers, CRS helpers.
-- `mgis2x_manager/ops/`: naming, filters, semantic diff.
+- `mgis2x_manager/ops/`: naming, filters, field groups, selection, export job, preview sketch, semantic diff.
 - `mgis2x_manager/jobs.py`: background job runner (progress, cancel, summary).
-- `mgis2x_manager/export.py`: v0.1 API kept as a thin facade over the modules above.
-- `mgis2x_manager/page.py`, `app.py`, `settings.py`: Flet UI, entry point, settings.
+- `mgis2x_manager/export.py`: v0.1 API kept as a thin facade over the modules above (used by tests only).
+- `mgis2x_manager/ui/`: Flet UI (project view, layer table, filters, preview, export dialog); `app.py` entry point; `settings.py` settings and per-project state.
 - `tools/`: operator tools (below).
 
 ## Operator tools

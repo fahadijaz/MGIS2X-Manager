@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.0+b1] - 2026-12-11
+
+- Replace the single export page with a layer browser: live filters, field groups, selection and selection sets, preview, and an Export dialog.
+  (`layer-browser-v1`, minor, from 0.3.0+b1)
+
 ## [0.3.0+b1] - 2026-12-11
 
 - Normalise line endings across machines and fill in the project status document.

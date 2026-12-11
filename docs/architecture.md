@@ -10,10 +10,11 @@ The app reads a MiniGIS project once into a neutral, .NET-free model; every outp
 | `mgis2x_manager/vendor/clr.py` | CLR start-up, loading every DLL in a folder, assembly lookup, `is_available()` | pythonnet, .NET 7+ |
 | `mgis2x_manager/vendor/reader.py` | `.mgis2x` → `cProject` (protobuf-net) → `ProjectSession`; geometry, attribute and label extraction | `vendor/clr.py`, vendor DLLs |
 | `mgis2x_manager/formats/` | `shp.py`, `geojson.py` writers; `crs.py` (EPSG, .prj WKT, transformers); `common.py` (ring closing, degenerate filtering) | pyshp, pyproj |
-| `mgis2x_manager/ops/` | `naming.py` (safe names, OneDrive check), `filter.py` (layer selection), `diff.py` (semantic project diff) | model |
+| `mgis2x_manager/ops/` | `naming.py` (safe names, OneDrive check), `filter.py` (v0.1 filters and the browser's `LayerFilter`, sorting), `groups.py` (field groups and roles), `selection.py`, `export_job.py` (SHP/GeoJSON export as a job), `sketch.py` (preview geometry), `diff.py` (semantic project diff) | model, formats |
 | `mgis2x_manager/jobs.py` | One-at-a-time background jobs: progress 0..1, cancel, log, end-of-job summary | standard library |
-| `mgis2x_manager/export.py` | v0.1 API kept as a facade over the parts above; removed once nothing imports it | all of the above |
-| `mgis2x_manager/page.py`, `app.py` | Flet UI and entry point | Flet 1.0.3 |
+| `mgis2x_manager/export.py` | v0.1 API kept as a facade over the parts above; only tests import it now | all of the above |
+| `mgis2x_manager/ui/` | Flet UI: `project_view.py` (main screen, opening, jobs, selection sets), `layer_table.py`, `filter_panel.py`, `preview.py` (canvas sketch, attributes), `export_dialog.py`, `common.py` (theme colours, dialogs, pickers) | Flet 1.0.3, ops, jobs |
+| `mgis2x_manager/app.py` | Entry point: window, settings, availability check | ui |
 | `mgis2x_manager/settings.py` | Settings file; read-only import of MGIS paths from FlightHub | standard library |
 | `tools/inspect_vendor.py` | Operator tool: dumps vendor types, protobuf tags, per-layer facts, in-memory round trip, schema | vendor DLLs |
 | `tools/mgis_diff.py` | Operator tool: semantic diff of two projects | vendor DLLs |
@@ -25,7 +26,7 @@ The app reads a MiniGIS project once into a neutral, .NET-free model; every outp
 | `.mgis2x` | read | protobuf-net serialisation of `MiniGIS_V2.cProject`; opened read-only with shared access. Whether layers embed geometry or reference external files is Phase 0 question Q1 |
 | Shapefile (`.shp/.shx/.dbf/.prj`) | written | one set per layer; attributes + `_label`; DBF names ≤ 10 chars, de-duplicated |
 | GeoJSON | written | one FeatureCollection per layer; optional pre-RFC 7946 `crs` member |
-| `%APPDATA%\MGIS2X-Manager\settings.json` | read/written | keys `mgis_dll`, `mgis_proj`, `mgis_shp`, `mgis_geo`, `theme`; `MGIS2X_SETTINGS` overrides the path |
+| `%APPDATA%\MGIS2X-Manager\settings.json` | read/written | keys `mgis_dll`, `mgis_proj`, `theme`, `group_role_tokens`, `group_regex`, and `projects`: per project (keyed by normalised path) the last `filter`, `selection_sets` (raw layer names), `group_overrides` (raw layer name → group) and `export` choices. `MGIS2X_SETTINGS` overrides the path |
 | FlightHub `uav_app_settings.json` | read only | source of the "Import paths from FlightHub" button |
 | `.patchpilot/changes/*.json` | written by the record tool | one record per change |
 
@@ -35,7 +36,9 @@ The app reads a MiniGIS project once into a neutral, .NET-free model; every outp
 |---|---|
 | Layer | One MiniGIS layer: a list of geometry objects of one type plus an optional attribute table |
 | Geometry type | `point`, `polyline`, `polygon`; scans also report `unknown` and `empty` |
-| Field group | Layers belonging to one field (e.g. its plot polygons and AB lines), derived from layer names |
+| Field group | Layers belonging to one field (e.g. its plot polygons and AB lines). Key = normalised layer name minus role words (`ab`, `ruter`, `plots`, …), or a regex's `field` group; overridable per layer |
+| Role | A layer's part in its field group: Plots (polygons), AB lines (lines named with an AB word), Lines, Points, Other |
+| Selection set | A named, saved selection of layers for one project |
 | AB line | A guidance line layer for a field; never exported to KML |
 | Session | An open project in memory (`ProjectSession`) |
 | Phase 0 | Discovery of the vendor API (questions Q1–Q9 in the spec) that gates every feature writing `.mgis2x` |
