@@ -1,0 +1,47 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "record-kit-and-project-docs-v1",
+  "author": "Claude Opus 5.5",
+  "description": "Install the change-record kit and set up the project docs (status, development, architecture, troubleshooting).",
+  "commit": {
+    "message": "Set up change recording and the project documentation. Every change from now on bumps the version and writes the changelog and change history automatically, and the docs folder now holds the project status, development guide, architecture and troubleshooting notes. The app reads its version from the installed package, so the window title follows each bump."
+  },
+  "devlog_note": "Added .patchpilot/ (record kit, workflow) and AGENTS.md now points to it, keeping the project rules (spec order, no personal names, FlightHub read-only, no vendor DLLs or real data, operator does real-data testing). New docs/development.md, docs/architecture.md, docs/TROUBLESHOOTING.md (troubleshooting moved out of README; README now links to the docs). docs/SPEC_v0.2.md: milestone and definition-of-done lines now refer to the record workflow instead of 'one PR per milestone' and a hand-edited CHANGELOG. mgis2x_manager.__version__ now comes from importlib.metadata (fallback: pyproject.toml via tomllib), because the version is bumped in pyproject.toml by the record tool; test_version.py checks the two agree. Earlier hand-written CHANGELOG lines (0.1.0 and the M1 'Unreleased' list) are kept as they were. Verified with the full test suite on Linux.",
+  "decision": {
+    "title": "Change recording and tool-owned version history",
+    "body": "Every change is committed through the record kit in .patchpilot/kit/. The version in pyproject.toml, CHANGELOG.md, docs/history/ and docs/decisions/ are written only by that tool; nobody edits them by hand. The app derives __version__ from package metadata so there is a single source. Changes that only edit existing code go straight to main; changes that add, delete or rename files go through a pull request so Windows CI runs first, after which the agent moves main forward itself. This replaces the earlier 'one pull request per milestone, CHANGELOG updated by hand' rule in AGENTS.md and the spec."
+  },
+  "bootstrap_sections": {
+    "What this project is": "MGIS2X Manager is a Windows desktop app (Python, Flet) for MiniGIS V2 projects (.mgis2x). It started as FlightHub's MGIS Export page, lifted into its own app: it reads projects through the proprietary MiniGIS .NET assemblies (via pythonnet) and exports layers to ESRI Shapefile and GeoJSON. Version 0.2 turns it into a workbench: a layer browser with filters and field groups, KML export for Google My Maps, bulk layer rename via CSV, and rebuilding a project from external layers. The development brief is docs/SPEC_v0.2.md.",
+    "Project state": "v0.1 (standalone exporter) and milestone M1 of the v0.2 spec are on main. M1 split the backend into model / vendor / formats / ops, added the job runner, the semantic diff and the operator tools tools/inspect_vendor.py and tools/mgis_diff.py; the UI is unchanged. Next: M2 layer browser, then M3 KML export, M4 UI polish, M5 read-only extras, M6 offline rename. M7-M8 (writing .mgis2x: rename Save As, rebuild) wait for the operator's inspection reports (Phase 0). Known open problems: none reported.",
+    "How it works": "See docs/architecture.md. In short: vendor/reader.py deserialises a .mgis2x into MiniGIS_V2.cProject via protobuf-net and converts it into a ProjectSession (neutral model); writers in formats/ turn layers into files; ops/ holds pure logic; jobs.py runs long tasks; page.py is the Flet UI. export.py is a facade keeping the v0.1 API for the current page.",
+    "History before PatchPilot": "v0.1 was ported from FlightHub (a separate, read-only repository) mgis_export.py and mgis_page.py, with fixes: progress bar scale, CRS labels after reprojection, DBF name clashes, numeric types for Int16/Byte/Decimal, row-count warning, OneDrive warning. M1 refactored the backend without visible change. Before the record kit, changes were merged as pull requests #1-#3 and the CHANGELOG was edited by hand.",
+    "Known gotchas": "The vendor DLLs are not in the repository and cannot run in CI; real-data testing is the operator's.\npythonnet can load the CLR only once per process.\n.NET 7+ is required; DOTNET_ROLL_FORWARD=LatestMajor is set so .NET 8 beats 6.\nAttributes are paired with objects by position until Phase 0 says otherwise.\nNever overwrite a source .mgis2x; never write into FlightHub; never use personal names in the repository.",
+    "External dependencies": "MiniGIS vendor DLLs (Modell.dll, protobuf-net, NetTopologySuite, GDAL wrappers): proprietary, supplied by the operator, kept in a git-ignored _dll folder. .NET runtime 8. Python packages: flet 1.0.3, flet-desktop, pythonnet, clr_loader, pyshp, pyproj. Google My Maps (import of KML exports) is checked by the operator.",
+    "Version control": "Version lives in pyproject.toml and is bumped by the record tool on every recorded change (new files: minor; edits: patch; docs only: build number). CHANGELOG.md and docs/history/ are written by the same tool. The app reads its version from package metadata. GitHub Actions runs the tests on Windows for every push and pull request."
+  },
+  "tests_author": {
+    "summary": "45 passed, 4 skipped",
+    "skipped_reason": "pyshp, pyproj and Flet are not installed in the Linux workspace; they run on Windows CI"
+  },
+  "created": "2026-12-11T21:10:46Z",
+  "files": [
+    ".patchpilot/AGENT_WORKFLOW.md",
+    ".patchpilot/kit/KIT_VERSION",
+    ".patchpilot/kit/patchpilot_devlog.py",
+    ".patchpilot/kit/patchpilot_doclayout.py",
+    ".patchpilot/kit/patchpilot_pipeline.py",
+    ".patchpilot/kit/patchpilot_record.py",
+    ".patchpilot/kit/patchpilot_version.py",
+    "AGENTS.md",
+    "README.md",
+    "docs/SPEC_v0.2.md",
+    "docs/TROUBLESHOOTING.md",
+    "docs/architecture.md",
+    "docs/development.md",
+    "mgis2x_manager/__init__.py",
+    "tests/test_version.py",
+    ".patchpilot/changes/record-kit-and-project-docs-v1.json"
+  ]
+}

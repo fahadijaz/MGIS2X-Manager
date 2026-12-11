@@ -26,7 +26,7 @@ MGIS2X Manager v0.2 grows from a one-shot SHP/GeoJSON exporter into a desktop wo
 
 - **Doable first.** Build what can be finished and verified with fakes and CI before anything that depends on vendor-API discovery or could take long. The milestone order in Testing reflects this.
 - **The operator tests on real data.** The agent cannot run the vendor DLLs. The operator runs the inspection script and all real-data testing locally, including Google My Maps imports and MiniGIS opens. The agent supplies the scripts and a test checklist in every PR, and fixes what the reports find.
-- **The agent merges its own PRs** once Windows CI is green. Findings from the operator's testing come back as issues or follow-up PRs.
+- **Changes land on `main` through the record workflow** in `.patchpilot/AGENT_WORKFLOW.md`: structural changes go through a pull request so Windows CI runs, then the agent moves `main` forward itself. Findings from the operator's testing come back as issues or follow-up changes.
 
 **Reading this spec:** each feature section gives the user flow, the backend contract, edge cases and acceptance criteria. Where the vendor API is unknown, the section names the Phase 0 finding it depends on. Decisions marked *(decide)* are open; take the stated default unless the operator says otherwise.
 
@@ -326,7 +326,7 @@ Work runs in order of certainty: everything that can be built and verified with 
 - **Windows CI:** full suite with real dependencies; UI smoke tests build every screen with fake data.
 - **Real-data checks (the operator, locally):** a `tests/real/` suite skipped unless `MGIS2X_DLL_DIR` and `MGIS2X_SAMPLE_PROJECTS` are set, plus a manual checklist the agent writes into each PR (My Maps imports, MiniGIS opens, UI walk-through).
 
-**Milestones (one PR each, merged by the agent when CI is green):**
+**Milestones (each recorded and landed on `main` as `AGENTS.md` and `.patchpilot/AGENT_WORKFLOW.md` describe):**
 
 1. **M1: Refactor + inspection script.** Neutral model, `vendor/` + `formats/` split, `jobs.py`, semantic diff tool. Also ship `tools/inspect_vendor.py` here, so the operator can run it on real projects while M2–M6 proceed. No visible change; all v0.1 tests still pass.
 2. **M2: Layer browser.** Project view, live filters, field groups, selection and selection sets, preview panel; existing SHP/GeoJSON export moves into the Export dialog. Screenshots in the PR.
@@ -339,7 +339,7 @@ Work runs in order of certainty: everything that can be built and verified with 
 
 If Phase 0 shows that writing `.mgis2x` is impossible, M7–M8 become a read-only rename helper (a CSV the operator applies in MiniGIS by hand). Everything before M7 stands.
 
-**Definition of done for every PR:** tests added and green on Windows CI; README and `CHANGELOG.md` updated; no FlightHub file touched; no vendor DLL or real project committed; screenshots of UI changes in light and dark; a test checklist for the operator; no personal names anywhere.
+**Definition of done for every PR:** tests added and green on Windows CI; README and the docs under `docs/` updated where the change makes them wrong (version, changelog and history are written by the record tool); no FlightHub file touched; no vendor DLL or real project committed; screenshots of UI changes in light and dark; a test checklist for the operator; no personal names anywhere.
 
 ## Inputs from the operator
 

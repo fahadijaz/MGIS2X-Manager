@@ -62,19 +62,11 @@ Everything else (how layers are read, filter rules, coordinate transform, field 
 
 ## Troubleshooting
 
-- **"CLR could not be loaded" or an unsupported-type error on load:** install the .NET 8 runtime (see Requirements).
-- **"Failed DLLs: N" in the log:** some native or unrelated DLLs in the folder can't be loaded as .NET assemblies. That is harmless as long as the project then loads.
-- **Export fails or files are truncated:** the output folder is probably under OneDrive. Use a local folder such as `C:\MGIS\exports`.
-- **`WARNING: Ignoring invalid distribution ~ythonnet`:** an interrupted pip install left `~*` folders in `site-packages`. Delete every `~*` folder there (both the package and its `.dist-info`), then retry. Don't uninstall pythonnet to fix this.
+Known failures and fixes are in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## Development
 
-```bat
-pip install -e ".[dev]"
-python -m pytest
-```
-
-The backend tests use plain-Python stand-ins for the MiniGIS .NET objects (`tests/fakes.py`), so they run on any OS without .NET or the DLLs. CI runs the full suite on Windows.
+Setup, tests and conventions: [docs/development.md](docs/development.md). How the code is organised: [docs/architecture.md](docs/architecture.md). Current state and next steps: [docs/status.md](docs/status.md).
 
 Layout:
 

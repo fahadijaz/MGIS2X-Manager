@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.2.0+b1] - 2026-12-11
+
+- Install the change-record kit and set up the project docs (status, development, architecture, troubleshooting).
+  (`record-kit-and-project-docs-v1`, minor, from 0.1.0)
+
 ## Unreleased
 - M1: backend split into `model`, `vendor/`, `formats/` and `ops/`; `export.py` kept as a facade with unchanged behaviour.
 - Neutral layer model (`ProjectSession`, `Layer`, `Feature`): each layer is read once and its features loaded on demand.
