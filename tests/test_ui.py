@@ -204,14 +204,16 @@ def test_export_dialog_validation():
     t = common.Theme(page)
     d = ExportDialog(page, t, [], 25832, {'geojson': False, 'shp': True, 'shp_dir': ''}, on_run=lambda *a: None)
     assert d.btn_run.disabled and 'Shapefile folder' in d.summary.value
-    d.tf_src.value = 'abc'
+    d.ep_src.dd.value = 'other'
+    d.ep_src.tf.value = 'abc'
     d._update()
-    assert d.tf_src.error_text == 'Whole number'
+    assert d.ep_src.tf.error_text == 'Whole number' and d.btn_run.disabled
 
 
 def test_open_project_with_fake_loader(tmp_path):
     page = StubPage()
     (tmp_path / 'dll').mkdir()
+    (tmp_path / 'dll' / 'Modell.dll').write_bytes(b'')
     proj = tmp_path / 'p.mgis2x'
     proj.write_bytes(b'x')
     v = ProjectView(page, {'mgis_dll': str(tmp_path / 'dll'), 'mgis_proj': str(proj), 'projects': {}}, None,
@@ -301,6 +303,127 @@ def test_mymaps_dialog_without_polygons_and_bad_epsg():
     from mgis2x_manager.model import Layer
     d = MyMapsDialog(page, t, [Layer(0, 'ab', 'ab', 'polyline', 1)], 'P', None, {}, on_run=lambda *a: None)
     assert d.btn_run.disabled and 'No polygon layers selected' in d.summary.value
-    d.tf_src.value = 'x'
+    assert d.ep_src.dd.value == 'other'  # project EPSG unknown: must be typed
+    d.ep_src.tf.value = 'x'
     d._update()
-    assert d.tf_src.error_text == 'Whole number'
+    assert d.ep_src.tf.error_text == 'Whole number'
+
+
+# --- M4: home, settings, EPSG picker, rebuild ------------------------------------
+
+from mgis2x_manager.ui.epsg import EpsgPicker  # noqa: E402
+from mgis2x_manager.ui.settings_dialog import SettingsDialog  # noqa: E402
+
+
+def _dll_dir(tmp_path):
+    d = tmp_path / 'dll'
+    d.mkdir()
+    (d / 'Modell.dll').write_bytes(b'')
+    return str(d)
+
+
+def test_home_first_run_then_recent(tmp_path):
+    page = StubPage()
+    settings = {'projects': {}}
+    v = ProjectView(page, settings, None, loader=lambda d, p, ctx: read_session(_project(), path=p))
+    v.build()
+    v.runner = JobRunner(spawn=lambda fn: fn(), on_log=v._log, on_progress=v._progress, on_finish=v._finished)
+    assert v.home.control.visible and not v.body.visible and not v.actions_row.visible
+    assert v.home.setup_card is not None and v.home.btn_open.disabled and v.home.rows == []
+    settings['mgis_dll'] = _dll_dir(tmp_path)
+    v._settings_saved()
+    assert v.home.setup_card is None and not v.home.btn_open.disabled
+    proj = tmp_path / 'season.mgis2x'
+    proj.write_bytes(b'x')
+    v.open_project(str(proj))
+    assert v.session is not None and v.body.visible and not v.home.control.visible and v.btn_home.visible
+    assert settings['recent'][0]['path'] == str(proj) and settings['recent'][0]['layers'] == 5
+    v.close_project()
+    assert v.session is None and v.home.control.visible and len(v.home.rows) == 1
+    assert v.title.value == 'MGIS2X Manager'
+    v.home.rows[0].on_click(None)  # click the recent project
+    assert v.session is not None
+    v.close_project()
+    proj.unlink()
+    v.home.refresh()
+    assert v.home.rows[0].on_click is None  # missing file: listed, not clickable
+    v._remove_recent(str(proj))
+    assert v.home.rows == [] and settings['recent'] == []
+
+
+def test_open_blocked_without_modell_dll(tmp_path):
+    page = StubPage()
+    (tmp_path / 'empty').mkdir()
+    proj = tmp_path / 'p.mgis2x'
+    proj.write_bytes(b'x')
+    v = ProjectView(page, {'mgis_dll': str(tmp_path / 'empty')}, None, loader=lambda *a: 1 / 0)
+    v.build()
+    v.open_project(str(proj))
+    assert isinstance(page.dialogs[-1], ft.SnackBar) and v.session is None
+
+
+def test_settings_dialog_saves_and_regroups(view, tmp_path):
+    view._on_toggle(0, True)
+    view.open_settings()
+    assert isinstance(view.page.dialogs[-1], ft.AlertDialog)
+    d = SettingsDialog(view.page, view.t, view.settings, on_saved=view._settings_saved)
+    assert 'No folder' in d.dll_status.value
+    d.tf_regex.value = '('
+    d._check()
+    assert d.btn_save.disabled and d.tf_regex.error_text
+    d.tf_regex.value = r'^(?P<field>[A-Za-z]+)_'
+    d.tf_out.value = str(tmp_path / 'out')
+    d.tf_tokens.value = 'ab, ruter'
+    d.dd_theme.value = 'dark'
+    d.tf_dll.value = _dll_dir(tmp_path)
+    d._check()
+    assert not d.btn_save.disabled and 'Modell.dll' in d.dll_status.value
+    d._save()
+    assert view.settings['group_role_tokens'] == ['ab', 'ruter'] and view.settings['theme'] == 'dark'
+    assert view.page.theme_mode == ft.ThemeMode.DARK
+    assert set(view.groups) == {'vollebekk', 'staur', 'gcp', 'empty'}  # regrouped by the pattern
+    assert view.sel.indices == {0}, 'selection survives the rebuild'
+    assert view.body.visible and len(view.table.body.controls) == 5
+    # default output folder is offered in both dialogs
+    assert view._with_default_dir({}, ('out_dir',)) == {'out_dir': str(tmp_path / 'out')}
+    assert view._with_default_dir({'out_dir': 'X'}, ('out_dir',)) == {'out_dir': 'X'}
+    d2 = SettingsDialog(view.page, view.t, view.settings, on_saved=lambda: None)
+    d2._reset_tokens()
+    d2._save()
+    assert view.settings['group_role_tokens'] is None
+
+
+def test_theme_toggle_rebuild_keeps_state(view):
+    view._on_toggle(0, True)
+    view._on_sort('name')
+    view._set_grouped(True)
+    view._log('kept line')
+    root = view.root
+    view._toggle_theme()
+    assert view.root is root and view.t.dark
+    assert view.sel.indices == {0} and view.sort_key == 'name' and view.grouped
+    assert any('kept line' in c.value for c in view.log_view.controls)
+    assert view.sel_text.value == '1 layer selected'
+
+
+def test_help_and_shortcuts(view):
+    view._on_key(SimpleNamespace(key='F1', ctrl=False))
+    assert isinstance(view.page.dialogs[-1], ft.AlertDialog)
+    view._on_key(SimpleNamespace(key='O', ctrl=True))  # must not raise with the stub page
+
+
+def test_epsg_picker():
+    p = EpsgPicker('Source EPSG', 25832)
+    assert p.get() == (25832, '') and not p.tf.visible
+    p.set(32632)
+    assert p.dd.value == 'other' and p.tf.visible and p.get() == (32632, '') and 'UTM zone 32N' in p.info.value
+    p.tf.value = ''
+    assert p.get() == (None, 'Enter an EPSG code.')
+    q = EpsgPicker('Reproject to', None, allow_none=True)
+    assert q.dd.value == 'none' and q.get() == (None, '')
+    q.set('4326')
+    assert q.get() == (4326, '')
+    q.dd.value = 'other'
+    q.tf.value = '999999'
+    val, err = q.get()
+    assert val is None and 'Unknown EPSG code 999999' in err  # pyproj is installed where Flet is

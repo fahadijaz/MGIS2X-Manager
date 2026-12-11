@@ -127,3 +127,38 @@ Project orientation: see `docs/status.md`.
 Milestone M3 of docs/SPEC_v0.2.md. New: ops/outline.py (monotone-chain convex hull, rotating-calipers minimum-area rectangle, shoelace area, fit check outline/plot area > 1.5), formats/kml.py (aabbggrr colours, shared styles, Placemark with ExtendedData, chunking at 2,000 placemarks or 5 MB unzipped, _partN files, optional KMZ with doc.kml), ops/naming.render_template/unique_stem ({project},{layer},{field},{date},{time},{n}), ops/mymaps_job.py (MyMapsOptions, plan_summary, run_mymaps; polygon layers only, lines and points reported as skipped; outlines computed in the source CRS and only their corners reprojected to EPSG:4326), ui/mymaps_dialog.py (mode radio, plot-name source incl. attributes, outline method, folder, filename template, timestamped subfolder, advanced: source EPSG, decimals, attributes, KMZ). jobs.py: JobResult.warnings + JobContext.warn for done-but-check items, shown under 'Check' in the result dialog. Project view: Export for Google My Maps button (enabled when a polygon layer is selected), Ctrl+M, per-project memory of the dialog choices, result dialog generalised (folders and how-to note per job). Not included: CSV with WKT (P1 extra in the spec). Verified: 75 passed locally (UI and pyproj tests skip without those packages); 98 passed on Windows CI. The first CI run caught area_ha rounded to 3 decimals; now 4 (1 m2).
 
 ---
+## 2026-12-11 23:08 — home-settings-epsg-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Start screen with first-run setup and recent projects, a settings dialog, an EPSG picker, keyboard help, and a theme switch that redraws everything.
+
+**Why:** The app now starts on a screen that asks once for the MiniGIS DLL folder and then lists recent projects to open with one click. A settings dialog holds the DLL folder, a default output folder for exports, the theme and the rules that group layers by field. EPSG codes are chosen from a list of common systems or typed and checked, with the system's name shown. F1 lists the keyboard shortcuts, Ctrl+O opens a project, and switching between light and dark now recolours the whole window while keeping the open project and the selection.
+
+**Files:**
+- `.patchpilot/changes/home-settings-epsg-v1.json`  `new` → `5d52291a1dabef58`
+- `README.md`  `44e1b07c38969767` → `a391a4c1819c1710`
+- `docs/architecture.md`  `bdc64f4bc2cfbb38` → `cce9aaab493b8632`
+- `docs/development.md`  `e97d0af07baf2dc0` → `be2ab40e750fe8da`
+- `mgis2x_manager/app.py`  `0b3fb6617c70583e` → `b610527b77c7f252`
+- `mgis2x_manager/formats/crs.py`  `4162b9374a5db68a` → `3e409361b13c01a8`
+- `mgis2x_manager/ops/groups.py`  `0e29174268f7719d` → `4dc7d4fb241480e4`
+- `mgis2x_manager/settings.py`  `e0b1caf1c3dbf52e` → `fc291390ba1d63c2`
+- `mgis2x_manager/ui/epsg.py`  `new` → `5702e857ed6d2e51`
+- `mgis2x_manager/ui/export_dialog.py`  `1f5b27b230e05d73` → `7c6395777ce17d9e`
+- `mgis2x_manager/ui/home.py`  `new` → `28f1cb0d14843774`
+- `mgis2x_manager/ui/mymaps_dialog.py`  `6f7e2fff76311b41` → `02b6eb43a9d3cbb4`
+- `mgis2x_manager/ui/project_view.py`  `0de9487b4e1e14e5` → `8f444ee73fa1339f`
+- `mgis2x_manager/ui/settings_dialog.py`  `new` → `b68063002d4a75d3`
+- `mgis2x_manager/vendor/clr.py`  `d55caec502041a27` → `5d64b8daae70e827`
+- `tests/test_m4_ops.py`  `new` → `7f698cb67dead9bd`
+- `tests/test_ui.py`  `6f230dd31372c3b8` → `0a9f3532361dfaaf`
+- `pyproject.toml`  `0.5.0+b1` → `0.6.0+b1`
+
+**Tests:** 79/79 tests · 79 passed, 6 skipped
+
+**Notes:**
+
+Milestone M4 of docs/SPEC_v0.2.md. settings.py: default_out_dir, recent list (add_recent/remove_recent/recent_projects, max 12, 'exists' flag). vendor/clr.check_dll_dir (name check for Modell.dll only; open_project now refuses a folder without it). formats/crs.check_epsg (built-in names for common codes, pyproj for the rest; unknown codes rejected when pyproj is present). ops/groups.parse_role_tokens and validate_regex (pattern must compile and have a group named field). New ui/home.py (setup card, Open, recent rows; missing files listed but not clickable), ui/settings_dialog.py (DLL folder with status, FlightHub import moved here, default output folder, theme, role words with reset, field pattern), ui/epsg.py (EpsgPicker used by the Export and My Maps dialogs). project_view: DLL and project text fields removed from the top bar; Open button picks a file; home/close button; settings and shortcut buttons; open_help; close_project; _populate split out of show_session; _rebuild builds the controls again into the same root (theme colours are fixed at build time) and is used by the theme toggle and after saving settings; default output folder offered in both export dialogs when the project has none remembered. Not done: drag-and-drop of a project file onto the window (Flet has no file-drop target for desktop windows); a filename-template setting (the My Maps dialog remembers its template per project instead). Verified: 79 passed locally; 108 passed on Windows CI with real Flet.
+
+---

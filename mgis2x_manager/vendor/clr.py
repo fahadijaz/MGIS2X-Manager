@@ -143,6 +143,21 @@ def get_assembly(name: str,
     return None
 
 
+def check_dll_dir(path: str) -> tuple:
+    """Does ``path`` look like the MiniGIS DLL folder? Returns (ok, message).
+
+    Only looks at file names (needs Modell.dll); loads nothing.
+    """
+    if not path:
+        return (False, 'No folder chosen yet.')
+    if not os.path.isdir(path):
+        return (False, 'Folder not found.')
+    names = [n for n in os.listdir(path) if n.lower().endswith('.dll')]
+    if not any(n.lower() == 'modell.dll' for n in names):
+        return (False, f'No Modell.dll in this folder ({len(names)} DLLs found).')
+    return (True, f'{len(names)} DLLs, including Modell.dll.')
+
+
 def is_available() -> tuple:
     """Report whether the full pipeline can run in this environment.
 

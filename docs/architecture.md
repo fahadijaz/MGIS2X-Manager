@@ -13,7 +13,7 @@ The app reads a MiniGIS project once into a neutral, .NET-free model; every outp
 | `mgis2x_manager/ops/` | `naming.py` (safe names, OneDrive check), `filter.py` (v0.1 filters and the browser's `LayerFilter`, sorting), `groups.py` (field groups and roles), `selection.py`, `export_job.py` (SHP/GeoJSON export as a job), `mymaps_job.py` (KML export: plots per field or field outlines), `outline.py` (minimum rotated rectangle and convex hull of a layer's plots), `sketch.py` (preview geometry), `diff.py` (semantic project diff) | model, formats |
 | `mgis2x_manager/jobs.py` | One-at-a-time background jobs: progress 0..1, cancel, log, end-of-job summary | standard library |
 | `mgis2x_manager/export.py` | v0.1 API kept as a facade over the parts above; only tests import it now | all of the above |
-| `mgis2x_manager/ui/` | Flet UI: `project_view.py` (main screen, opening, jobs, selection sets), `layer_table.py`, `filter_panel.py`, `preview.py` (canvas sketch, attributes), `export_dialog.py`, `mymaps_dialog.py`, `common.py` (theme colours, dialogs, pickers) | Flet 1.0.3, ops, jobs |
+| `mgis2x_manager/ui/` | Flet UI: `project_view.py` (main screen, opening, jobs, selection sets), `layer_table.py`, `filter_panel.py`, `preview.py` (canvas sketch, attributes), `home.py` (first-run setup, recent projects), `settings_dialog.py`, `epsg.py` (EPSG picker), `export_dialog.py`, `mymaps_dialog.py`, `common.py` (theme colours, dialogs, pickers) | Flet 1.0.3, ops, jobs |
 | `mgis2x_manager/app.py` | Entry point: window, settings, availability check | ui |
 | `mgis2x_manager/settings.py` | Settings file; read-only import of MGIS paths from FlightHub | standard library |
 | `tools/inspect_vendor.py` | Operator tool: dumps vendor types, protobuf tags, per-layer facts, in-memory round trip, schema | vendor DLLs |
@@ -27,7 +27,7 @@ The app reads a MiniGIS project once into a neutral, .NET-free model; every outp
 | Shapefile (`.shp/.shx/.dbf/.prj`) | written | one set per layer; attributes + `_label`; DBF names ≤ 10 chars, de-duplicated |
 | KML / KMZ | written | for Google My Maps: WGS 84 lon/lat, polygons only, attributes as ExtendedData, one Document per file, `_partN` when split |
 | GeoJSON | written | one FeatureCollection per layer; optional pre-RFC 7946 `crs` member |
-| `%APPDATA%\MGIS2X-Manager\settings.json` | read/written | keys `mgis_dll`, `mgis_proj`, `theme`, `group_role_tokens`, `group_regex`, and `projects`: per project (keyed by normalised path) the last `filter`, `selection_sets` (raw layer names), `group_overrides` (raw layer name → group) and `export` choices. `MGIS2X_SETTINGS` overrides the path |
+| `%APPDATA%\MGIS2X-Manager\settings.json` | read/written | keys `mgis_dll`, `mgis_proj`, `theme`, `default_out_dir`, `recent` (up to 12 recent projects: path, name, layer count, last opened), `group_role_tokens`, `group_regex`, and `projects`: per project (keyed by normalised path) the last `filter`, `selection_sets` (raw layer names), `group_overrides` (raw layer name → group) and `export` choices. `MGIS2X_SETTINGS` overrides the path |
 | FlightHub `uav_app_settings.json` | read only | source of the "Import paths from FlightHub" button |
 | `.patchpilot/changes/*.json` | written by the record tool | one record per change |
 

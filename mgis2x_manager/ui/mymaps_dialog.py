@@ -9,6 +9,7 @@ from ..ops.mymaps_job import (DEFAULT_TEMPLATES, NAME_LABEL, NAME_LAYER_N, MyMap
                               plan_summary, polygon_layers)
 from ..ops.naming import is_under_onedrive
 from .common import close_dialog, hint, int_or_none, pick_folder
+from .epsg import EpsgPicker
 
 HOW_TO = 'In Google My Maps: Add layer → Import → choose the file. Each file becomes one layer.'
 
@@ -53,8 +54,7 @@ class MyMapsDialog:
                                         on_change=ch, hint_text='{project} {layer} {field} {date} {time} {n}')
         self.cb_sub = ft.Checkbox(label='Put the files in a timestamped subfolder', value=last.get('subfolder', False),
                                   on_change=ch)
-        self.tf_src = ft.TextField(label='Source EPSG', value=str(last.get('src_epsg') or map_epsg or ''),
-                                   dense=True, width=130, on_change=ch)
+        self.ep_src = EpsgPicker('Source EPSG', last.get('src_epsg') or map_epsg, on_change=ch, theme=theme)
         self.tf_dec = ft.TextField(label='Decimals', value=str(last.get('decimals', 7)), dense=True, width=100,
                                    on_change=ch)
         self.cb_attrs = ft.Checkbox(label='Include attributes', value=last.get('include_attrs', True), on_change=ch)
@@ -83,7 +83,8 @@ class MyMapsDialog:
                 self.cb_sub,
                 self.warn,
                 ft.ExpansionTile(title=ft.Text('Advanced', size=12), controls=[ft.Column([
-                    ft.Row([self.tf_src, self.tf_dec, self.cb_attrs, self.cb_kmz], wrap=True),
+                    self.ep_src.control,
+                    ft.Row([self.tf_dec, self.cb_attrs, self.cb_kmz], wrap=True),
                     hint('Shapes are converted to WGS 84 (lon/lat) for My Maps. Source EPSG defaults to the '
                          'project\'s. 7 decimals ≈ 1 cm.', theme),
                 ], spacing=8)], expanded=False),
@@ -93,12 +94,13 @@ class MyMapsDialog:
         self._update()
 
     def options(self):
-        src, e1 = int_or_none(self.tf_src.value)
+        src, e1 = self.ep_src.get()
         dec, e2 = int_or_none(self.tf_dec.value)
-        self.tf_src.error_text = e1 or None
         self.tf_dec.error_text = e2 or None
-        if e1 or e2:
-            return None, 'EPSG and decimals must be whole numbers.'
+        if e2:
+            return None, 'Decimals must be a whole number.'
+        if e1 and e1 != 'Enter an EPSG code.':
+            return None, e1
         opts = MyMapsOptions(mode=self.rg_mode.value or 'plots', out_dir=(self.tf_dir.value or '').strip(),
                              template=(self.tf_template.value or '').strip(), subfolder=bool(self.cb_sub.value),
                              name_from=self.dd_name.value or NAME_LABEL, method=self.dd_method.value or 'corners',
@@ -130,7 +132,7 @@ class MyMapsDialog:
             pass
 
     def remembered(self) -> dict:
-        src, _ = int_or_none(self.tf_src.value)
+        src = self.ep_src.get()[0]
         dec, _ = int_or_none(self.tf_dec.value)
         return {'mode': self.rg_mode.value, 'out_dir': self.tf_dir.value or '', 'template': self.tf_template.value or '',
                 'subfolder': bool(self.cb_sub.value), 'name_from': self.dd_name.value,

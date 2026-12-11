@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.0+b1] - 2026-12-11
+
+- Start screen with first-run setup and recent projects, a settings dialog, an EPSG picker, keyboard help, and a theme switch that redraws everything.
+  (`home-settings-epsg-v1`, minor, from 0.5.0+b1)
+
 ## [0.5.0+b1] - 2026-12-11
 
 - KML export of selected polygon layers for Google My Maps: plots per field, or one file of field outlines built from each layer's corners.

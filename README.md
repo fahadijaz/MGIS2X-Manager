@@ -34,7 +34,7 @@ or `python -m mgis2x_manager`.
 
 ## Use
 
-1. **Open a project:** choose the DLL folder and a `.mgis2x` file (picking the file opens it), or press **Open**. The project is read once, read-only and with shared access, so it can stay open in MiniGIS. Already set up in FlightHub? **Paths from FlightHub…** copies the MGIS paths from its `uav_app_settings.json` (that file is only read).
+1. **Start screen:** on first run, choose the folder with the MiniGIS DLLs (asked once; the app checks it contains `Modell.dll`). After that the start screen lists your recent projects: click one to open it, or use **Open project…** (Ctrl+O). Projects are read once, read-only and with shared access, so they can stay open in MiniGIS. The house icon closes the project and returns to this screen.
 2. **Find layers:** the table lists every layer with its type, object count, attribute columns and field group. Filters on the left apply as you type:
    - *Name contains*: all words must match; `-word` excludes (`vollebekk -old`).
    - *Types*: point, line, polygon, label.
@@ -51,6 +51,8 @@ or `python -m mgis2x_manager`.
    File names follow a template with a timestamp, by default `{project}_{layer}_{date}_{time}` (e.g. `Season_2026_Vollebekk_ruter_20261211_1430.kml`). Shapes are converted to WGS 84 from the project's EPSG. In My Maps: *Add layer → Import → choose the file*.
 
 Each feature carries the layer's attribute-table row plus a `_label` field with the MiniGIS label text. Filters, selection sets, field-group changes and export choices are remembered per project.
+
+**Settings** (cog icon): the DLL folder (can be taken from a FlightHub settings file, which is only read), a default output folder for exports, the theme, and the field-group rules: the role words removed from layer names, or a regular expression with a group named `field`. **F1** lists the keyboard shortcuts. EPSG codes are picked from a list of common ones or typed and checked, with the system's name shown.
 
 Settings are saved to `%APPDATA%\MGIS2X-Manager\settings.json`. Set `MGIS2X_SETTINGS` to use another file.
 
@@ -86,7 +88,7 @@ Layout:
 - `mgis2x_manager/ops/`: naming, filters, field groups, selection, export job, preview sketch, semantic diff.
 - `mgis2x_manager/jobs.py`: background job runner (progress, cancel, summary).
 - `mgis2x_manager/export.py`: v0.1 API kept as a thin facade over the modules above (used by tests only).
-- `mgis2x_manager/ui/`: Flet UI (project view, layer table, filters, preview, export dialog); `app.py` entry point; `settings.py` settings and per-project state.
+- `mgis2x_manager/ui/`: Flet UI (start screen, project view, layer table, filters, preview, export and My Maps dialogs, settings); `app.py` entry point; `settings.py` settings and per-project state.
 - `tools/`: operator tools (below).
 
 ## Operator tools

@@ -67,3 +67,27 @@ def make_transformer(src_epsg: Optional[int], dst_epsg: Optional[int]):
         raise MGISUnavailableError('pyproj not installed. Install via: ' + INSTALL_HINT)
     from pyproj import Transformer
     return Transformer.from_crs(src_epsg, dst_epsg, always_xy=True)
+
+
+KNOWN_EPSG = {
+    25832: 'ETRS89 / UTM zone 32N', 25833: 'ETRS89 / UTM zone 33N', 25835: 'ETRS89 / UTM zone 35N',
+    32632: 'WGS 84 / UTM zone 32N', 32633: 'WGS 84 / UTM zone 33N',
+    4326: 'WGS 84', 4258: 'ETRS89', 3857: 'WGS 84 / Pseudo-Mercator',
+}
+
+
+def check_epsg(code) -> tuple:
+    """(ok, name or error text) for an EPSG code.
+
+    Common codes are known without pyproj. Without pyproj an unknown code
+    is accepted with an empty name, since it cannot be checked.
+    """
+    if code in KNOWN_EPSG:
+        return (True, KNOWN_EPSG[code])
+    if not PYPROJ_AVAILABLE:
+        return (True, '')
+    try:
+        from pyproj import CRS
+        return (True, str(CRS.from_epsg(int(code)).name))
+    except Exception:
+        return (False, 'Unknown EPSG code')

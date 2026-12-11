@@ -16,3 +16,11 @@ The v0.1 form-style page is replaced by a project view whose centre is the layer
 
 ---
 
+## D3 — Rebuild the view on theme or settings change
+
+*2026-12-11*
+
+Colours are computed when controls are built, so the theme toggle used to leave borders and text in the old colours. Instead of threading colour updates through every control, a theme or settings change rebuilds the whole view into the same root and refills it from the view object's state (session, selection, sort, grouping, log). Rejected: Flet's theme-aware colour roles everywhere, which would have meant restyling every control and giving up the explicit palette. Consequence: state that must survive a theme change lives on the view object, never only in a control.
+
+---
+

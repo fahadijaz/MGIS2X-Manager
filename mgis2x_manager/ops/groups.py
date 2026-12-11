@@ -112,3 +112,25 @@ def describe_group(members) -> str:
 def plots_and_ab(members) -> list:
     """Indices of a group's plot polygons and AB-line layers."""
     return [lyr.index for lyr in members if layer_role(lyr) in ('plots', 'ab_lines')]
+
+
+def parse_role_tokens(text: str) -> tuple:
+    """Role words from free text (commas, spaces or new lines), lower case, no repeats."""
+    out = []
+    for t in re.split(r'[\s,;]+', (text or '').lower()):
+        if t and t not in out:
+            out.append(t)
+    return tuple(out)
+
+
+def validate_regex(text: str) -> str:
+    """'' when ``text`` is empty or a usable field regex, else what is wrong."""
+    if not (text or '').strip():
+        return ''
+    try:
+        rx = re.compile(text)
+    except re.error as ex:
+        return f'Not a valid pattern: {ex}'
+    if 'field' not in rx.groupindex:
+        return 'The pattern needs a group named field, e.g. (?P<field>...)'
+    return ''

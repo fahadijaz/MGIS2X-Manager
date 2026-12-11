@@ -1,0 +1,42 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "home-settings-epsg-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Start screen with first-run setup and recent projects, a settings dialog, an EPSG picker, keyboard help, and a theme switch that redraws everything.",
+  "commit": {
+    "message": "The app now starts on a screen that asks once for the MiniGIS DLL folder and then lists recent projects to open with one click. A settings dialog holds the DLL folder, a default output folder for exports, the theme and the rules that group layers by field. EPSG codes are chosen from a list of common systems or typed and checked, with the system's name shown. F1 lists the keyboard shortcuts, Ctrl+O opens a project, and switching between light and dark now recolours the whole window while keeping the open project and the selection."
+  },
+  "devlog_note": "Milestone M4 of docs/SPEC_v0.2.md. settings.py: default_out_dir, recent list (add_recent/remove_recent/recent_projects, max 12, 'exists' flag). vendor/clr.check_dll_dir (name check for Modell.dll only; open_project now refuses a folder without it). formats/crs.check_epsg (built-in names for common codes, pyproj for the rest; unknown codes rejected when pyproj is present). ops/groups.parse_role_tokens and validate_regex (pattern must compile and have a group named field). New ui/home.py (setup card, Open, recent rows; missing files listed but not clickable), ui/settings_dialog.py (DLL folder with status, FlightHub import moved here, default output folder, theme, role words with reset, field pattern), ui/epsg.py (EpsgPicker used by the Export and My Maps dialogs). project_view: DLL and project text fields removed from the top bar; Open button picks a file; home/close button; settings and shortcut buttons; open_help; close_project; _populate split out of show_session; _rebuild builds the controls again into the same root (theme colours are fixed at build time) and is used by the theme toggle and after saving settings; default output folder offered in both export dialogs when the project has none remembered. Not done: drag-and-drop of a project file onto the window (Flet has no file-drop target for desktop windows); a filename-template setting (the My Maps dialog remembers its template per project instead). Verified: 79 passed locally; 108 passed on Windows CI with real Flet.",
+  "decision": {
+    "title": "Rebuild the view on theme or settings change",
+    "body": "Colours are computed when controls are built, so the theme toggle used to leave borders and text in the old colours. Instead of threading colour updates through every control, a theme or settings change rebuilds the whole view into the same root and refills it from the view object's state (session, selection, sort, grouping, log). Rejected: Flet's theme-aware colour roles everywhere, which would have meant restyling every control and giving up the explicit palette. Consequence: state that must survive a theme change lives on the view object, never only in a control."
+  },
+  "bootstrap_sections": {
+    "Project state": "v0.1 and milestones M1-M4 of docs/SPEC_v0.2.md are on main: backend split and operator tools, layer browser, KML export for Google My Maps, and the start screen / settings / EPSG picker polish. Next: M5 read-only extras (project report, export presets, command line, merged exports, GPX and GeoPackage, CSV-WKT for My Maps), then M6 offline rename (names CSV out and in, validation, review). M7-M8 (writing .mgis2x) wait for the operator's inspection reports. Open: field-group rules are defaults until real layer names arrive; M2-M4 have not yet been tried by the operator on real projects."
+  },
+  "tests_author": {
+    "summary": "79 passed, 6 skipped",
+    "skipped_reason": "Flet and pyproj are not installed in the Linux workspace; Windows CI ran the full suite: 108 passed"
+  },
+  "created": "2026-12-11T23:08:01Z",
+  "files": [
+    "README.md",
+    "docs/architecture.md",
+    "docs/development.md",
+    "mgis2x_manager/app.py",
+    "mgis2x_manager/formats/crs.py",
+    "mgis2x_manager/ops/groups.py",
+    "mgis2x_manager/settings.py",
+    "mgis2x_manager/ui/epsg.py",
+    "mgis2x_manager/ui/export_dialog.py",
+    "mgis2x_manager/ui/home.py",
+    "mgis2x_manager/ui/mymaps_dialog.py",
+    "mgis2x_manager/ui/project_view.py",
+    "mgis2x_manager/ui/settings_dialog.py",
+    "mgis2x_manager/vendor/clr.py",
+    "tests/test_m4_ops.py",
+    "tests/test_ui.py",
+    ".patchpilot/changes/home-settings-epsg-v1.json"
+  ]
+}
