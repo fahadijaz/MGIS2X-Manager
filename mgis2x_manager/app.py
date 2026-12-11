@@ -44,9 +44,6 @@ async def main(page: ft.Page):
         return
     view = ProjectView(page, settings, _save)
     page.add(view.build())
-    if settings.get('mgis_dll') and settings.get('mgis_proj') and os.path.isfile(settings['mgis_proj']):
-        view.subtitle.value = 'Press Open to load the last project.'
-        page.update()
 
 
 def run():

@@ -18,15 +18,24 @@ from ..ops.mymaps_job import output_dir, run_mymaps
 from ..ops.filter import LayerFilter, apply_filter
 from ..ops.groups import GroupRules, assign_groups, describe_group, plots_and_ab
 from ..ops.selection import Selection
-from ..settings import get_project_state, import_flighthub_settings, set_project_state
-from .common import (Theme, close_dialog, hint, open_folder, pick_file, pick_folder, show_snack)
+from ..settings import add_recent, get_project_state, remove_recent, set_project_state
+from ..vendor.clr import check_dll_dir
+from .common import Theme, close_dialog, hint, open_folder, pick_file, show_snack
 from .export_dialog import ExportDialog
 from .mymaps_dialog import HOW_TO, MyMapsDialog
 from .filter_panel import FilterPanel
+from .home import HomeView
 from .layer_table import LayerTable
 from .preview import PreviewPanel
+from .settings_dialog import SettingsDialog
 
 _LOADED_DLL_DIRS = set()
+
+THEME_MODES = {'light': ft.ThemeMode.LIGHT, 'dark': ft.ThemeMode.DARK, 'system': ft.ThemeMode.SYSTEM}
+
+SHORTCUTS = (('Ctrl+O', 'Open a project'), ('Ctrl+F', 'Jump to the name filter'),
+             ('Ctrl+A', 'Select every shown layer'), ('Ctrl+E', 'Export (Shapefile / GeoJSON)'),
+             ('Ctrl+M', 'Export for Google My Maps'), ('Esc', 'Close the preview'), ('F1', 'This list'))
 
 
 def vendor_loader(dll_dir, path, ctx):
@@ -130,32 +139,17 @@ class ProjectView:
         self.subtitle = ft.Text('No project open', size=11, color=t.muted())
         self.btn_theme = ft.IconButton(ft.Icons.LIGHT_MODE if t.dark else ft.Icons.DARK_MODE,
                                        tooltip='Light / dark', on_click=lambda e: self._toggle_theme())
-        self.tf_dll = ft.TextField(label='MiniGIS DLL folder', value=s.get('mgis_dll', ''), dense=True, expand=2)
-        self.tf_proj = ft.TextField(label='.mgis2x project', value=s.get('mgis_proj', ''), dense=True, expand=3,
-                                    on_submit=lambda e: self.open_project())
-
-        async def _pick_dll(e):
-            p = await pick_folder(self.tf_dll.value)
-            if p:
-                self.tf_dll.value = p
-                self._update()
-
-        async def _pick_proj(e):
-            p = await pick_file(('mgis2x',))
-            if p:
-                self.tf_proj.value = p
-                self.open_project()
-
-        self.btn_open = ft.Button('Open', icon=ft.Icons.FOLDER_OPEN, on_click=lambda e: self.open_project(),
-                                  tooltip='Open the project and list its layers (read-only)')
-        open_row = ft.Row([
-            self.tf_dll, ft.IconButton(ft.Icons.FOLDER_OPEN, tooltip='Choose the DLL folder', on_click=_pick_dll),
-            self.tf_proj, ft.IconButton(ft.Icons.FILE_OPEN, tooltip='Choose a .mgis2x file and open it',
-                                        on_click=_pick_proj),
-            self.btn_open,
-            ft.TextButton('Paths from FlightHub…', icon=ft.Icons.DOWNLOAD, on_click=self._import_fh,
-                          tooltip='Copy the MGIS paths from a FlightHub settings file (only reads it)'),
-        ], spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        self.btn_home = ft.IconButton(ft.Icons.HOME_OUTLINED, visible=self.session is not None,
+                                      tooltip='Close the project and go to the start screen',
+                                      on_click=lambda e: self.close_project())
+        self.btn_open = ft.Button('Open…', icon=ft.Icons.FOLDER_OPEN, on_click=self._pick_and_open,
+                                  tooltip='Open a .mgis2x project, read-only (Ctrl+O)')
+        btn_settings = ft.IconButton(ft.Icons.SETTINGS, tooltip='Settings', on_click=lambda e: self.open_settings())
+        btn_help = ft.IconButton(ft.Icons.KEYBOARD, tooltip='Keyboard shortcuts (F1)',
+                                 on_click=lambda e: self.open_help())
+        self.home = HomeView(t, self.settings, on_open_path=self.open_project, on_pick=self._pick_and_open,
+                             on_settings=self.open_settings, on_remove=self._remove_recent)
+        self.home.control.visible = self.session is None
 
         self.btn_export = ft.Button('Export…', icon=ft.Icons.SAVE_ALT, disabled=True,
                                     on_click=lambda e: self.open_export(),
@@ -164,13 +158,13 @@ class ProjectView:
                                     on_click=lambda e: self.open_mymaps(),
                                     tooltip='KML of the selected polygon layers: plots per field, or field outlines (Ctrl+M)')
         later = 'Coming in a later version'
-        actions = ft.Row([
+        self.actions_row = ft.Row([
             self.btn_export,
             self.btn_mymaps,
             ft.Button('Rename layers…', icon=ft.Icons.DRIVE_FILE_RENAME_OUTLINE, disabled=True, tooltip=later),
             ft.Button('Rebuild project…', icon=ft.Icons.BUILD_OUTLINED, disabled=True, tooltip=later),
             ft.VerticalDivider(width=12),
-            ft.Switch(label='Group by field', value=False, on_change=lambda e: self._set_grouped(bool(e.control.value))),
+            ft.Switch(label='Group by field', value=self.grouped, on_change=lambda e: self._set_grouped(bool(e.control.value))),
             ft.TextButton('Select range', icon=ft.Icons.UNFOLD_MORE,
                           tooltip='Select every shown layer between the last two you ticked',
                           on_click=lambda e: self._select_range()),
@@ -181,9 +175,10 @@ class ProjectView:
             padding=ft.Padding.only(bottom=6),
             border=ft.Border.only(bottom=ft.BorderSide(1, t.border())),
             content=ft.Column([
-                ft.Row([ft.Column([self.title, self.subtitle], spacing=0, tight=True, expand=True), self.btn_theme]),
-                open_row,
-                actions,
+                ft.Row([self.btn_home, ft.Column([self.title, self.subtitle], spacing=0, tight=True, expand=True),
+                        self.btn_open, btn_settings, btn_help, self.btn_theme],
+                       vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                self.actions_row,
             ], spacing=6))
 
         self.filters = FilterPanel(t, on_change=self.refresh, on_load_set=self._load_set,
@@ -194,7 +189,7 @@ class ProjectView:
                                 on_group_toggle=self._on_group_toggle, on_group_action=self._on_group_action,
                                 on_sort=self._on_sort, on_select_visible=self._on_select_visible)
         self.preview = PreviewPanel(t, on_close=self._close_preview, on_set_group=self._set_group)
-        body = ft.Row([
+        self.body = ft.Row([
             self.filters.control,
             ft.VerticalDivider(width=1),
             ft.Container(self.table.control, expand=True, padding=ft.Padding.only(left=6, right=6)),
@@ -224,24 +219,32 @@ class ProjectView:
             self.page.on_keyboard_event = self._on_key
         except Exception:
             pass
-        self.root = ft.Column([header, body, self.log_box, footer], spacing=6, expand=True)
+        self.body.visible = self.actions_row.visible = self.session is not None
+        self.root = ft.Column([header, self.home.control, self.body, self.log_box, footer], spacing=6, expand=True)
         return self.root
 
     # ------------------------------------------------------------------
     # opening a project
     # ------------------------------------------------------------------
-    def open_project(self):
+    async def _pick_and_open(self, e=None):
+        p = await pick_file(('mgis2x',))
+        if p:
+            self.open_project(p)
+
+    def open_project(self, path=None):
+        """Open ``path`` (default: the last project) in the background."""
         if self.runner.busy:
             return
-        dll = (self.tf_dll.value or '').strip()
-        path = (self.tf_proj.value or '').strip()
-        if not dll or not os.path.isdir(dll):
-            show_snack(self.page, 'Choose the folder with the MiniGIS DLLs first.', ft.Colors.RED_700)
+        dll = (self.settings.get('mgis_dll') or '').strip()
+        path = (path or self.settings.get('mgis_proj') or '').strip()
+        ok, msg = check_dll_dir(dll)
+        if not ok:
+            show_snack(self.page, f'MiniGIS DLL folder: {msg} Set it in Settings.', ft.Colors.RED_700)
             return
         if not path or not os.path.isfile(path):
             show_snack(self.page, 'Choose an existing .mgis2x file.', ft.Colors.RED_700)
             return
-        self.settings['mgis_dll'], self.settings['mgis_proj'] = dll, path
+        self.settings['mgis_proj'] = path
         self._persist_settings()
         self._pending = None
         self.action.value = f'Opening {os.path.basename(path)}'
@@ -257,12 +260,19 @@ class ProjectView:
         """Show a loaded project (also used by tests with a fake session)."""
         self.session = session
         self.state = get_project_state(self.settings, session.path) if session.path else get_project_state({}, '')
-        rules = GroupRules.from_settings(self.settings)
-        self.groups = assign_groups(session.layers, rules, self.state.get('group_overrides'))
         self.sel = Selection()
+        if session.path:
+            add_recent(self.settings, session.path, session.name, len(session.layers))
+            self._persist_settings()
+        self._populate()
+
+    def _populate(self):
+        """Fill the view from ``self.session`` (after opening, a rebuild or a rules change)."""
+        session = self.session
+        self.groups = assign_groups(session.layers, GroupRules.from_settings(self.settings),
+                                    self.state.get('group_overrides'))
         n_usable = sum(1 for l in session.layers if l.exportable)
-        name = session.name or os.path.basename(session.path or '') or 'Project'
-        self.title.value = name
+        self.title.value = session.name or os.path.basename(session.path or '') or 'Project'
         facts = [f'{len(session.layers)} layers ({n_usable} with geometry)', f'{len(self.groups)} field groups']
         if session.map_epsg:
             facts.insert(0, f'EPSG {session.map_epsg}')
@@ -273,8 +283,62 @@ class ProjectView:
         self.filters.set_sets(list(self.state['selection_sets']))
         self.filters.load(LayerFilter.from_dict(self.state.get('filter')))
         self.table.set_layers(session.layers)
+        self.table.set_sort(self.sort_key, self.ascending)
         self.preview.hide()
+        self.home.control.visible = False
+        self.body.visible = self.actions_row.visible = self.btn_home.visible = True
         self.refresh(save=False)
+
+    def close_project(self):
+        """Back to the start screen. Nothing is written to the project."""
+        if self.runner.busy:
+            return
+        self.session = None
+        self.sel = Selection()
+        self.visible = []
+        self.title.value = 'MGIS2X Manager'
+        self.subtitle.value = 'No project open'
+        self.body.visible = self.actions_row.visible = self.btn_home.visible = False
+        self.preview.hide()
+        self.home.refresh()
+        self.home.control.visible = True
+        self.sel_text.value = 'No layers selected'
+        self._update()
+
+    def _remove_recent(self, path):
+        remove_recent(self.settings, path)
+        self._persist_settings()
+        self.home.refresh()
+        self._update()
+
+    def open_settings(self):
+        if not self.runner.busy:
+            SettingsDialog(self.page, self.t, self.settings, on_saved=self._settings_saved).open()
+
+    def _settings_saved(self):
+        self._persist_settings()
+        self.page.theme_mode = THEME_MODES.get(self.settings.get('theme', 'system'), ft.ThemeMode.SYSTEM)
+        self._rebuild()
+
+    def open_help(self):
+        rows = [ft.Row([ft.Container(ft.Text(k, size=12, weight=ft.FontWeight.BOLD), width=90), ft.Text(v, size=12)])
+                for k, v in SHORTCUTS]
+        self.page.show_dialog(ft.AlertDialog(
+            title=ft.Text('Keyboard shortcuts'),
+            content=ft.Container(width=420, content=ft.Column(rows, tight=True, spacing=6)),
+            actions=[ft.Button('Close', on_click=lambda e: close_dialog(self.page))]))
+
+    def _rebuild(self):
+        """Build the controls again (theme colours are fixed when built); keeps project, selection and log."""
+        old = self.root
+        logs, log_visible = list(self.log_view.controls), self.log_box.visible
+        new = self.build()
+        self.log_view.controls, self.log_box.visible = logs, log_visible
+        old.controls = new.controls
+        self.root = old
+        if self.session is not None:
+            self._populate()
+        self._set_busy(self.runner.busy)
 
     # ------------------------------------------------------------------
     # filtering, selection
@@ -429,7 +493,8 @@ class ProjectView:
         targets = self._export_targets()
         if not targets or self.runner.busy:
             return
-        ExportDialog(self.page, self.t, targets, self.session.map_epsg, self.state.get('export'),
+        ExportDialog(self.page, self.t, targets, self.session.map_epsg,
+                     self._with_default_dir(self.state.get('export'), ('geojson_dir', 'shp_dir')),
                      on_run=lambda opts, remembered: self._run_export(targets, opts, remembered)).open()
 
     def _run_export(self, layers, opts, remembered):
@@ -442,6 +507,15 @@ class ProjectView:
         self._set_busy(True)
         self.runner.start('Export', lambda ctx: run_export(session, layers, opts, ctx))
 
+    def _with_default_dir(self, last, keys):
+        """Dialog choices with the default output folder filled in where none is remembered."""
+        last = dict(last or {})
+        d = self.settings.get('default_out_dir') or ''
+        for k in keys:
+            if d and not last.get(k):
+                last[k] = d
+        return last
+
     def _polygon_targets(self):
         return [l for l in self._export_targets() if l.geom_type == 'polygon']
 
@@ -450,7 +524,8 @@ class ProjectView:
         if not self._polygon_targets() or self.runner.busy:
             return
         name = self.session.name or os.path.splitext(os.path.basename(self.session.path or ''))[0] or 'project'
-        MyMapsDialog(self.page, self.t, targets, name, self.session.map_epsg, self.state.get('mymaps'),
+        MyMapsDialog(self.page, self.t, targets, name, self.session.map_epsg,
+                     self._with_default_dir(self.state.get('mymaps'), ('out_dir',)),
                      on_run=lambda opts, remembered: self._run_mymaps(targets, opts, remembered)).open()
 
     def _run_mymaps(self, layers, opts, remembered):
@@ -534,30 +609,8 @@ class ProjectView:
         dark = not self.t.dark
         self.page.theme_mode = ft.ThemeMode.DARK if dark else ft.ThemeMode.LIGHT
         self.settings['theme'] = 'dark' if dark else 'light'
-        self.btn_theme.icon = ft.Icons.LIGHT_MODE if dark else ft.Icons.DARK_MODE
         self._persist_settings()
-        self._update()
-
-    async def _import_fh(self, e):
-        p = await pick_file(('json',))
-        if not p:
-            return
-        try:
-            got = import_flighthub_settings(p)
-        except Exception as ex:
-            show_snack(self.page, f'Import failed: {ex}', ft.Colors.RED_700)
-            return
-        if not got:
-            show_snack(self.page, 'No MGIS paths found in that file.', ft.Colors.AMBER_800)
-            return
-        if got.get('mgis_dll'):
-            self.tf_dll.value = got['mgis_dll']
-        if got.get('mgis_proj'):
-            self.tf_proj.value = got['mgis_proj']
-        self.settings.update(got)
-        self._persist_settings()
-        show_snack(self.page, f'Imported {len(got)} path(s) from FlightHub.')
-        self._update()
+        self._rebuild()
 
     def _on_key(self, e):
         key = (getattr(e, 'key', '') or '').upper()
@@ -568,6 +621,11 @@ class ProjectView:
                 self.open_export()
             elif key == 'M':
                 self.open_mymaps()
+            elif key == 'O':
+                try:
+                    self.page.run_task(self._pick_and_open)
+                except Exception:
+                    pass
             elif key == 'F':
                 async def _focus():
                     r = self.filters.tf_text.focus()
@@ -577,5 +635,7 @@ class ProjectView:
                     self.page.run_task(_focus)
                 except Exception:
                     pass
+        elif key == 'F1':
+            self.open_help()
         elif key == 'ESCAPE' and self.preview.index is not None:
             self._close_preview()

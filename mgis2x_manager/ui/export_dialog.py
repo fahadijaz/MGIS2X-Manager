@@ -6,12 +6,8 @@ import flet as ft
 from ..formats.crs import PRJ_25832
 from ..ops.export_job import ExportOptions, plan_summary
 from ..ops.naming import is_under_onedrive
-from .common import close_dialog, hint, int_or_none, pick_folder
-
-EPSG_PRESETS = (('', 'No reprojection'), ('25832', '25832 · ETRS89 / UTM 32N'),
-                ('25833', '25833 · ETRS89 / UTM 33N'), ('4326', '4326 · WGS 84 (lon/lat)'),
-                ('3857', '3857 · Web Mercator'))
-
+from .common import close_dialog, pick_folder
+from .epsg import EpsgPicker
 
 class ExportDialog:
     """Build with the layers to export and the last choices; ``on_run(opts)`` starts the job."""
@@ -29,13 +25,8 @@ class ExportDialog:
         self.cb_shp = ft.Checkbox(label='Shapefile', value=last.get('shp', False), on_change=ch)
         self.tf_shp = ft.TextField(label='Shapefile folder', value=last.get('shp_dir', ''), dense=True,
                                    expand=True, on_change=ch)
-        src = last.get('src_epsg') or map_epsg or 25832
-        self.tf_src = ft.TextField(label='Source EPSG', value=str(src), dense=True, width=130, on_change=ch)
-        self.dd_dst = ft.Dropdown(label='Reproject to', dense=True, width=260,
-                                  value=str(last.get('dst_epsg') or ''),
-                                  options=[ft.dropdown.Option(k, t) for k, t in EPSG_PRESETS])
-        self.dd_dst.on_select = ch
-        self.tf_dst_custom = ft.TextField(label='or other EPSG', dense=True, width=130, on_change=ch)
+        self.ep_src = EpsgPicker('Source EPSG', last.get('src_epsg') or map_epsg or 25832, on_change=ch, theme=theme)
+        self.ep_dst = EpsgPicker('Reproject to', last.get('dst_epsg'), allow_none=True, on_change=ch, theme=theme)
         self.cb_split = ft.Checkbox(label='Subfolder per geometry type', value=last.get('split', False),
                                     on_change=ch)
         self.cb_auto_prj = ft.Checkbox(label='Generate .prj from the output EPSG (recommended)', value=True,
@@ -66,8 +57,8 @@ class ExportDialog:
                 ft.Row([self.cb_shp, self.tf_shp, ft.IconButton(ft.Icons.FOLDER_OPEN, on_click=_pick_shp)]),
                 self.warn,
                 ft.ExpansionTile(title=ft.Text('Advanced', size=12), controls=[ft.Column([
-                    ft.Row([self.tf_src, self.dd_dst, self.tf_dst_custom], wrap=True),
-                    hint('Leave "Reproject to" empty to keep the source coordinates.', theme),
+                    self.ep_src.control,
+                    self.ep_dst.control,
                     self.cb_split,
                     self.cb_auto_prj,
                     self.tf_prj,
@@ -79,13 +70,10 @@ class ExportDialog:
     # ------------------------------------------------------------------
     def options(self):
         """(ExportOptions or None, error text)."""
-        src, e1 = int_or_none(self.tf_src.value)
-        custom, e2 = int_or_none(self.tf_dst_custom.value)
-        self.tf_src.error_text = e1 or None
-        self.tf_dst_custom.error_text = e2 or None
+        src, e1 = self.ep_src.get()
+        dst, e2 = self.ep_dst.get()
         if e1 or e2:
-            return None, 'EPSG codes must be whole numbers.'
-        dst = custom if custom is not None else (int(self.dd_dst.value) if self.dd_dst.value else None)
+            return None, e1 or e2
         opts = ExportOptions(
             geojson_dir=(self.tf_geo.value or '').strip() if self.cb_geo.value else '',
             shp_dir=(self.tf_shp.value or '').strip() if self.cb_shp.value else '',
@@ -119,11 +107,10 @@ class ExportDialog:
 
     def remembered(self) -> dict:
         """Choices to save for next time."""
-        src, _ = int_or_none(self.tf_src.value)
-        custom, _ = int_or_none(self.tf_dst_custom.value)
+        src, dst = self.ep_src.get()[0], self.ep_dst.get()[0]
         return {'geojson': bool(self.cb_geo.value), 'geojson_dir': self.tf_geo.value or '',
                 'shp': bool(self.cb_shp.value), 'shp_dir': self.tf_shp.value or '',
-                'src_epsg': src, 'dst_epsg': custom if custom is not None else (self.dd_dst.value or None),
+                'src_epsg': src, 'dst_epsg': dst,
                 'split': bool(self.cb_split.value)}
 
     def _run(self):

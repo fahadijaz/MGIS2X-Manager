@@ -27,7 +27,11 @@ DEFAULTS = {
     'group_role_tokens': None,  # None = built-in list (ops.groups.DEFAULT_ROLE_TOKENS)
     'group_regex': '',
     'projects': {},  # per-project state, keyed by project_key(path)
+    'default_out_dir': '',  # offered in export dialogs until a project has its own
+    'recent': [],  # [{'path', 'name', 'layers', 'opened'}], newest first
 }
+
+MAX_RECENT = 12
 
 PROJECT_DEFAULTS = {
     'filter': {},
@@ -118,3 +122,30 @@ def set_project_state(settings: dict, path: str, state: dict) -> None:
     projects = dict(settings.get('projects') or {})
     projects[project_key(path)] = {k: state.get(k, PROJECT_DEFAULTS[k]) for k in PROJECT_DEFAULTS}
     settings['projects'] = projects
+
+
+def add_recent(settings: dict, path: str, name: str = '', layers: int = 0, now=None) -> None:
+    """Put a project at the top of the recent list (call save_settings after)."""
+    from datetime import datetime
+    now = now or datetime.now()
+    key = project_key(path)
+    rest = [r for r in (settings.get('recent') or []) if project_key(r.get('path', '')) != key]
+    entry = {'path': path, 'name': name or os.path.basename(path), 'layers': int(layers),
+             'opened': now.strftime('%Y-%m-%d %H:%M')}
+    settings['recent'] = ([entry] + rest)[:MAX_RECENT]
+
+
+def remove_recent(settings: dict, path: str) -> None:
+    key = project_key(path)
+    settings['recent'] = [r for r in (settings.get('recent') or []) if project_key(r.get('path', '')) != key]
+
+
+def recent_projects(settings: dict) -> list:
+    """Recent entries, newest first, each with ``exists`` (file still there)."""
+    out = []
+    for r in settings.get('recent') or []:
+        if isinstance(r, dict) and r.get('path'):
+            e = dict(r)
+            e['exists'] = os.path.isfile(r['path'])
+            out.append(e)
+    return out
