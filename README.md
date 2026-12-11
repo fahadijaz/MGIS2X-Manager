@@ -45,6 +45,11 @@ or `python -m mgis2x_manager`.
 4. **Check a layer:** click a row to see a sketch of its shapes, its extent, labels and the first 200 attribute rows. The preview also lets you move a layer to another field group; that choice is saved for the project.
 5. **Export…** (Ctrl+E): GeoJSON and/or Shapefile for the selected layers, one file per layer. The dialog shows what will be written before you run it; reprojection, subfolders per geometry type and `.prj` options are under *Advanced*. Avoid OneDrive folders; the app warns if you pick one. Cancel stops after the layer in progress, and a summary lists what was written, skipped or failed.
 
+6. **Export for Google My Maps…** (Ctrl+M): KML of the selected **polygon** layers. Line layers (AB lines) are never included. Two modes:
+   - *Plots per field*: one KML per layer with every plot polygon; each file becomes one My Maps layer. Plot names come from the MiniGIS label, an attribute, or the layer name + number. Layers with more than 2,000 plots are split into parts to stay under My Maps' import limit.
+   - *Field outlines*: one KML with one polygon per selected layer, named after the layer, so all fields land in a single My Maps layer. The outline is the smallest rectangle around the layer's plots (its 4 corners, even for a rotated field), or the convex hull for irregular fields. Outlines much larger than their plots are flagged for checking.
+   File names follow a template with a timestamp, by default `{project}_{layer}_{date}_{time}` (e.g. `Season_2026_Vollebekk_ruter_20261211_1430.kml`). Shapes are converted to WGS 84 from the project's EPSG. In My Maps: *Add layer → Import → choose the file*.
+
 Each feature carries the layer's attribute-table row plus a `_label` field with the MiniGIS label text. Filters, selection sets, field-group changes and export choices are remembered per project.
 
 Settings are saved to `%APPDATA%\MGIS2X-Manager\settings.json`. Set `MGIS2X_SETTINGS` to use another file.

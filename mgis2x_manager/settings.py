@@ -34,6 +34,7 @@ PROJECT_DEFAULTS = {
     'selection_sets': {},   # name -> [raw layer names]
     'group_overrides': {},  # raw layer name -> group key
     'export': {},           # last export choices (folders, EPSG, ...)
+    'mymaps': {},           # last Google My Maps export choices
 }
 
 FLIGHTHUB_KEYS = ('mgis_dll', 'mgis_proj', 'mgis_shp', 'mgis_geo')

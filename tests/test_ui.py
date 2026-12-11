@@ -243,3 +243,64 @@ def test_theme_toggle_and_log(view):
 
 def test_unavailable_card():
     assert isinstance(common.unavailable_card('pythonnet not installed'), ft.Column)
+
+
+# --- Export for Google My Maps --------------------------------------------------
+
+from mgis2x_manager.ui.mymaps_dialog import MyMapsDialog  # noqa: E402
+
+
+def test_mymaps_button_needs_polygon_layers(view):
+    assert view.btn_mymaps.disabled
+    view._on_toggle(1, True)  # AB lines only
+    assert view.btn_mymaps.disabled
+    view._on_toggle(0, True)
+    assert not view.btn_mymaps.disabled
+    view._on_key(SimpleNamespace(key='M', ctrl=True))
+    assert isinstance(view.page.dialogs[-1], ft.AlertDialog)
+
+
+def test_mymaps_dialog_plots_and_outlines(view, tmp_path):
+    view._on_toggle(0, True)
+    view._on_toggle(1, True)
+    view._on_toggle(2, True)
+    targets = view._export_targets()
+    got = {}
+    d = MyMapsDialog(view.page, view.t, targets, 'Season 2026', 25832, {}, on_run=lambda o, r: got.update(o=o, r=r))
+    assert d.btn_run.disabled and 'Choose an output folder' in d.summary.value
+    assert '1 line layer (AB lines) ignored' in d.summary.value
+    assert d.plots_box.visible and not d.outline_box.visible
+    assert any(o.key == 'attr:Rute' for o in d.dd_name.options)
+    d.tf_dir.value = str(tmp_path / 'plots')
+    d._update()
+    assert not d.btn_run.disabled
+    d._run()
+    view._run_mymaps(targets, got['o'], got['r'])
+    res = view.runner.last_result
+    assert res.status == 'ok', res.error
+    assert len(os.listdir(tmp_path / 'plots')) == 2 and dict(res.skipped)['Vollebekk_2026_AB']
+    assert view.state['mymaps']['out_dir'] == str(tmp_path / 'plots')
+
+    d = MyMapsDialog(view.page, view.t, targets, 'Season 2026', 25832, view.state['mymaps'],
+                     on_run=lambda o, r: got.update(o=o, r=r))
+    d.rg_mode.value = 'outlines'
+    d.tf_dir.value = str(tmp_path / 'outlines')
+    d._update()
+    assert d.outline_box.visible and not d.plots_box.visible
+    assert 'Write 1 KML file with 2 field outlines' in d.summary.value
+    d._run()
+    view._run_mymaps(targets, got['o'], got['r'])
+    assert view.runner.last_result.status == 'ok'
+    (f,) = os.listdir(tmp_path / 'outlines')
+    assert f.startswith('Season_2026_field_outlines_') and f.endswith('.kml')
+
+
+def test_mymaps_dialog_without_polygons_and_bad_epsg():
+    page = StubPage()
+    t = common.Theme(page)
+    from mgis2x_manager.model import Layer
+    d = MyMapsDialog(page, t, [Layer(0, 'ab', 'ab', 'polyline', 1)], 'P', None, {}, on_run=lambda *a: None)
+    assert d.btn_run.disabled and 'No polygon layers selected' in d.summary.value
+    d.tf_src.value = 'x'
+    d._update()
+    assert d.tf_src.error_text == 'Whole number'
