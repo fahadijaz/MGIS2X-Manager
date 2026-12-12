@@ -10,6 +10,7 @@ import sys
 from typing import Callable, Optional
 
 from ..errors import INSTALL_HINT, MGISUnavailableError
+from ..paths import bundled_dotnet_root, write_runtime_config
 
 # Force CLR to pick the highest installed .NET runtime (7+ required;
 # 8.0.x tested). Without this, a machine with both .NET 6 and 8 picks 6,
@@ -17,6 +18,12 @@ from ..errors import INSTALL_HINT, MGISUnavailableError
 # Modell.dll and protobuf-net.Core.dll require. setdefault so an explicit
 # override is preserved.
 os.environ.setdefault('DOTNET_ROLL_FORWARD', 'LatestMajor')
+
+# The packaged build ships its own .NET runtime next to the program; use it
+# so the PC needs no .NET installed. Must be set before the CLR loads.
+_BUNDLED_DOTNET = bundled_dotnet_root()
+if _BUNDLED_DOTNET:
+    os.environ['DOTNET_ROOT'] = _BUNDLED_DOTNET
 
 try:
     from pythonnet import load as _pn_load
@@ -56,7 +63,12 @@ def _ensure_dotnet() -> None:
         # CoreCLR is the modern .NET runtime. The operator's environments
         # all have CoreCLR 6 or newer; netfx fallback would require a code
         # change and is not worth the complexity until a machine needs it.
-        _pn_load('coreclr')
+        cfg = write_runtime_config(_BUNDLED_DOTNET) if _BUNDLED_DOTNET else None
+        if cfg:
+            # packaged build: load exactly the runtime shipped with the program
+            _pn_load('coreclr', runtime_config=cfg, dotnet_root=_BUNDLED_DOTNET)
+        else:
+            _pn_load('coreclr')
         _DOTNET_LOADED = True
     except Exception as _ex:
         _DOTNET_ERROR = (
@@ -141,6 +153,17 @@ def get_assembly(name: str,
             log(f'[OK] Found assembly: {asm.FullName}')
             return asm
     return None
+
+
+def runtime_directory() -> str:
+    """Folder of the loaded .NET runtime ('' when the CLR is not loaded)."""
+    if not _DOTNET_LOADED:
+        return ''
+    try:
+        from System.Runtime.InteropServices import RuntimeEnvironment
+        return str(RuntimeEnvironment.GetRuntimeDirectory())
+    except Exception:
+        return ''
 
 
 def check_dll_dir(path: str) -> tuple:

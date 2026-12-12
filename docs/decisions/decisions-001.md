@@ -24,3 +24,11 @@ Colours are computed when controls are built, so the theme toggle used to leave 
 
 ---
 
+## D4 — Portable folder build with its own .NET runtime
+
+*2026-12-12*
+
+The no-install build is a zipped folder (not a single self-extracting file and not an installer): the window program, a console program and a private .NET 8 runtime in dotnet/, published as one rolling release rebuilt from main. Chosen because it needs no admin rights, starts faster than a single-file build that unpacks on every start, and lets the operator drop the vendor DLLs in _dll next to the program. The bundled runtime always wins over one installed on the PC, so behaviour is the same everywhere. Rejected: requiring .NET on the PC (not dependency-free); an installer (the operator asked for none); a single-file program (slow start, and antivirus tools distrust them more).
+
+---
+

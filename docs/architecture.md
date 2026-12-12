@@ -15,7 +15,11 @@ The app reads a MiniGIS project once into a neutral, .NET-free model; every outp
 | `mgis2x_manager/export.py` | v0.1 API kept as a facade over the parts above; only tests import it now | all of the above |
 | `mgis2x_manager/ui/` | Flet UI: `project_view.py` (main screen, opening, jobs, selection sets), `layer_table.py`, `filter_panel.py`, `preview.py` (canvas sketch, attributes), `home.py` (first-run setup, recent projects), `settings_dialog.py`, `epsg.py` (EPSG picker), `export_dialog.py`, `mymaps_dialog.py`, `report_dialog.py`, `preset_bar.py`, `common.py` (theme colours, dialogs, pickers) | Flet 1.0.3, ops, jobs |
 | `mgis2x_manager/app.py` | Starts the window: settings, availability check | ui |
-| `mgis2x_manager/cli.py` | Console entry point: no arguments starts the app; `layers`, `export`, `mymaps`, `report` run the same filters and jobs in the terminal without importing Flet | ops, jobs, vendor |
+| `mgis2x_manager/paths.py` | Program folder (source tree or packaged folder), `_dll` default, bundled .NET runtime lookup and its runtimeconfig | standard library |
+| `run.bat` | Launcher from source: private `.venv`, pip, packages, .NET check, then the app | Python 3.12+ |
+| `packaging/` | Portable build: PyInstaller spec (window program + console program in one folder), entry scripts, the readme shipped in the zip | PyInstaller (build time only) |
+| `.github/workflows/tests.yml` | `test`: pytest and `run.bat` on Windows. `portable`: builds the folder, adds the .NET runtime and the window program, smoke-tests both programs, publishes the zip from `main` as the rolling release `portable-latest` | GitHub Actions |
+| `mgis2x_manager/cli.py` | Console entry point: no arguments starts the app; `doctor` reports readiness; `layers`, `export`, `mymaps`, `report` run the same filters and jobs in the terminal without importing Flet | ops, jobs, vendor |
 | `mgis2x_manager/settings.py` | Settings file; read-only import of MGIS paths from FlightHub | standard library |
 | `tools/inspect_vendor.py` | Operator tool: dumps vendor types, protobuf tags, per-layer facts, in-memory round trip, schema | vendor DLLs |
 | `tools/mgis_diff.py` | Operator tool: semantic diff of two projects | vendor DLLs |

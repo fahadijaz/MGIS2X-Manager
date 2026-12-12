@@ -4,6 +4,18 @@ Desktop tool that exports MiniGIS V2 project layers (`.mgis2x`) to ESRI Shapefil
 
 It is the MGIS Export page from FlightHub, lifted out into its own app. The export pipeline is the same, a few FlightHub defects are fixed (see [Differences from FlightHub](#differences-from-flighthub)), and the UI is the same Flet layout.
 
+## Three ways to run it
+
+| Way | Needs on the PC | How |
+|---|---|---|
+| **Portable build** | Nothing: no Python, no .NET, no installer | On the repository's **Releases** page open *Portable build (latest)*, download `MGIS2X-Manager-portable.zip`, unzip it anywhere outside OneDrive and start `MGIS2X-Manager.exe`. Windows may warn that the program is not signed: *More info* → *Run anyway*. `mgis2x-cli.exe` in the same folder is the command line. |
+| **`run.bat`** | Python 3.12+ (the file offers to install it and .NET with winget) | Double-click `run.bat` in the repository folder. The first run creates a private environment in `.venv`, installs pip and every package, then starts the app; later runs start at once. Arguments are passed on: `run.bat layers --project D:\p\season.mgis2x`. |
+| **Manual** | Python 3.12+, .NET 8 | The steps under Install below. |
+
+In every case the MiniGIS vendor DLLs are yours to supply: choose their folder on first start, or put them in a folder named `_dll` next to the program (or at the repository root). `mgis2x-manager doctor` (`mgis2x-cli.exe doctor` in the portable build) reports whether the PC is ready.
+
+The portable build is rebuilt and tested automatically from every change on `main`.
+
 ## Requirements
 
 - Windows (the MiniGIS vendor DLLs are .NET assemblies)

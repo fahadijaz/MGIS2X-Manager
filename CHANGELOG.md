@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.0+b1] - 2026-12-12
+
+- A one-click launcher that sets up its own environment, and a portable build that runs on PCs with no Python, no .NET and no installer.
+  (`launcher-and-portable-build-v1`, minor, from 0.10.0+b1)
+
 ## [0.10.0+b1] - 2026-12-12
 
 - Update the change-record kit to the version the operator supplied.

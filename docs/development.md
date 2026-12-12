@@ -44,6 +44,16 @@ Real-data checks (vendor DLLs, real projects, MiniGIS, Google My Maps) are done 
 - Extend `tests/fakes.py` rather than mocking .NET objects ad hoc.
 - Every change is recorded and committed with `python .patchpilot/kit/patchpilot_record.py`; see `.patchpilot/AGENT_WORKFLOW.md` (`.patchpilot/QUICK.md` for a routine commit). Preview first, list the change's files in the record, and commit with `--test-cmd "python -m pytest -q"` so the test result is measured. The version in `pyproject.toml`, `CHANGELOG.md`, `docs/history/` and `docs/decisions/` are written by that tool, never by hand. The app reads its version from package metadata.
 
+## Portable build
+
+`packaging/mgis2x.spec` builds `dist/MGIS2X-Manager/` with PyInstaller; the workflow then adds a .NET runtime in `dotnet/` and zips the folder. Three things make it self-contained, each learned from a failed build:
+
+- The UI toolkit downloads its window program on first start unless `flet-windows.zip` sits in `flet_desktop/app/`; the workflow downloads that file (same version as the installed package) before building.
+- The CLR loader asks for the newest runtime installed on the PC; `paths.write_runtime_config` writes a runtimeconfig naming the bundled runtime's own version and `vendor/clr.py` passes it with `dotnet_root`.
+- `__version__` comes from package metadata, so the spec copies the metadata of `mgis2x-manager`.
+
+The workflow's smoke test fails the build if `doctor` is not ready, if the CLR was not loaded from the bundled folder, or if the window process came from a download. Build locally with `pip install pyinstaller` and `pyinstaller --noconfirm packaging/mgis2x.spec` (then add a runtime yourself to test without .NET).
+
 ## Things that bit earlier developers
 
 - pythonnet's `load('coreclr')` may run only once per process; `vendor/clr.py` caches the result and the first error.

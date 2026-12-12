@@ -20,3 +20,18 @@
 
 - **Cause:** an interrupted pip install left `~*` folders in `site-packages`.
 - **Fix:** delete every `~*` folder there (the package and its `.dist-info`), then retry the install. Do not uninstall pythonnet to fix this.
+
+## Portable build: "Windows protected your PC"
+
+- **Cause:** the program is not code-signed.
+- **Fix:** *More info* → *Run anyway*. If the zip was blocked, right-click it → Properties → Unblock before unzipping.
+
+## Portable build or `run.bat`: "MiniGIS support is not available"
+
+- **Cause:** the .NET runtime could not be loaded (portable: the `dotnet` folder next to the program is missing or incomplete; from source: no .NET 7+ installed).
+- **Fix:** run `mgis2x-cli.exe doctor` (or `run.bat doctor`); it names the problem. Portable: unzip the whole folder again. From source: install .NET Runtime 8.
+
+## `run.bat` stops at "Setup failed"
+
+- **Cause:** packages could not be downloaded (no internet, or a proxy), or Python is older than 3.12.
+- **Fix:** connect and start it again; it continues where it stopped. To start clean, delete the `.venv` folder.

@@ -278,3 +278,42 @@ Learnings:
 - [worked] Unpacking a supplied tool in an empty folder, reading its workflow and trying it on a scratch clone before installing it.
 
 ---
+## 2026-12-12 09:25 — launcher-and-portable-build-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** A one-click launcher that sets up its own environment, and a portable build that runs on PCs with no Python, no .NET and no installer.
+
+**Why:** The app can now be started in two new ways. run.bat in the repository folder creates its own Python environment on first run, installs pip and every package, checks for .NET and starts the app; later runs start at once. For PCs without Python there is a portable build: one zip to download from the Releases page, unzip and start, with its own .NET runtime inside and nothing to install. It is rebuilt and tested automatically from every change. A new doctor command reports whether a PC is ready to read MiniGIS projects.
+
+**Files:**
+- `.patchpilot/changes/launcher-and-portable-build-v1.json`  `new` → `1063fec9180eef33`
+- `.github/workflows/tests.yml`  `4320dedc13d31c9a` → `e0e6056135725b29`
+- `README.md`  `ba24aae6f6bd8fa3` → `5cebaba324559f37`
+- `docs/TROUBLESHOOTING.md`  `39080c23e54b9afb` → `c0547703c6385b40`
+- `docs/architecture.md`  `5522bb043eaa05b9` → `4723acb7a9f52d36`
+- `docs/development.md`  `266096d8ce630f00` → `14a91d0789e47012`
+- `mgis2x_manager/app.py`  `b610527b77c7f252` → `10ccda32d622b5c1`
+- `mgis2x_manager/cli.py`  `45c6500e6da76849` → `8d3331500fe78f19`
+- `mgis2x_manager/paths.py`  `new` → `ea960e6c62d93683`
+- `mgis2x_manager/vendor/clr.py`  `5d64b8daae70e827` → `0b669a91ea6fa23d`
+- `packaging/README-portable.txt`  `new` → `4a45307f425ab1f7`
+- `packaging/cli_main.py`  `new` → `ae1f68ed914bd15e`
+- `packaging/gui_main.py`  `new` → `6c6e82f671015a78`
+- `packaging/mgis2x.spec`  `new` → `6c393bb30da5c31f`
+- `run.bat`  `new` → `5ed877624c11b10e`
+- `tests/test_packaging.py`  `new` → `ad78f5eb2d66e0a9`
+- `pyproject.toml`  `0.10.0+b1` → `0.11.0+b1`
+
+**Tests:** 97/97 tests · 97 passed, 6 skipped in 0.37s
+
+**Notes:**
+
+run.bat: finds Python 3.12+ (py -3 or python), creates .venv, runs ensurepip and pip upgrade, pip install -e . when pyproject.toml differs from the copy kept in .venv, checks dotnet --list-runtimes for 7+, offers winget installs (skipped when MGIS2X_NO_PROMPT is set), passes arguments on. New mgis2x_manager/paths.py (is_frozen, app_dir, default_dll_dir, bundled_dotnet_root, bundled_runtime_version, write_runtime_config). vendor/clr.py: sets DOTNET_ROOT to the bundled runtime and loads the CLR with an explicit runtimeconfig for it; runtime_directory(). cli.py: doctor command (version, packaged or source, .NET origin and folder, readiness, DLL folder); default DLL folder falls back to _dll next to the program. app.py uses default_dll_dir. packaging/: PyInstaller spec with two programs (window, console) in one folder, entry scripts, readme for the zip. Workflow: test job also runs run.bat doctor and run.bat layers --help; new portable job (push only) downloads the UI toolkit's window archive into its package folder, builds, adds .NET runtime 8 with the official install script, smoke-tests (doctor ready, CLR from the bundled folder, window process started from the bundled archive after clearing the user cache), uploads the zip as an artifact and, on main, publishes it as the rolling pre-release 'portable-latest' (tag moved each time). Found on the way, all in CI: (1) the CLR loader asked the bundled .NET 8 for version 11 because it took the newest runtime installed on the build machine; (2) the UI toolkit downloads its window program on first start unless its archive is inside the package. Not verified: the portable build on a real PC without .NET and without internet (CI machines have both); the unsigned-program warning text; the vendor DLLs with the bundled runtime.
+
+Learnings:
+- [tool] A packaged Python program that loads .NET through pythonnet needs an explicit runtimeconfig for its bundled runtime; otherwise the loader asks for the newest runtime installed on the PC.
+- [tool] Flet 1.0.3 downloads its desktop window program on first start unless flet-windows.zip is placed in flet_desktop/app before packaging.
+- [worked] A smoke test in CI that starts the packaged programs and checks where the runtime and the window process were loaded from caught both packaging faults before any user saw them.
+
+---
