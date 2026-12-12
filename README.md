@@ -50,6 +50,8 @@ or `python -m mgis2x_manager`.
    - *Field outlines*: one KML with one polygon per selected layer, named after the layer, so all fields land in a single My Maps layer. The outline is the smallest rectangle around the layer's plots (its 4 corners, even for a rotated field), or the convex hull for irregular fields. Outlines much larger than their plots are flagged for checking.
    File names follow a template with a timestamp, by default `{project}_{layer}_{date}_{time}` (e.g. `Season_2026_Vollebekk_ruter_20261211_1430.kml`). Shapes are converted to WGS 84 from the project's EPSG. In My Maps: *Add layer → Import → choose the file*.
 
+**Presets:** both export dialogs have a preset row at the top. *Save this setup as* stores the whole dialog (formats, folders, EPSG, mode, file-name template…) under a name; choosing a preset fills the dialog again. Presets are shared by all projects.
+
 7. **Project report…**: one HTML or Markdown file listing every layer (type, role, object and attribute counts, columns, field group, extent), the field groups, and what needs attention: empty or unsupported layers, layers whose object and attribute-row counts differ, and repeated layer names. The file name carries the project name and a timestamp.
 
 Each feature carries the layer's attribute-table row plus a `_label` field with the MiniGIS label text. Filters, selection sets, field-group changes and export choices are remembered per project.

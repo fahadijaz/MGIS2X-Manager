@@ -10,6 +10,7 @@ from ..ops.mymaps_job import (DEFAULT_TEMPLATES, NAME_LABEL, NAME_LAYER_N, MyMap
 from ..ops.naming import is_under_onedrive
 from .common import close_dialog, hint, int_or_none, pick_folder
 from .epsg import EpsgPicker
+from .preset_bar import PresetBar
 
 HOW_TO = 'In Google My Maps: Add layer → Import → choose the file. Each file becomes one layer.'
 
@@ -17,8 +18,10 @@ HOW_TO = 'In Google My Maps: Add layer → Import → choose the file. Each file
 class MyMapsDialog:
     """``on_run(opts, remembered)`` starts the job."""
 
-    def __init__(self, page, theme, layers, project_name, map_epsg, last: dict, on_run):
+    def __init__(self, page, theme, layers, project_name, map_epsg, last: dict, on_run, presets=None):
+        """``presets``: optional (settings, persist) to show the preset row."""
         self.page = page
+        self.map_epsg = map_epsg
         self.t = theme
         self.layers = layers
         self.project = project_name
@@ -40,6 +43,7 @@ class MyMapsDialog:
                      ft.dropdown.Option(NAME_LAYER_N, 'Layer name + number')]
         name_opts += [ft.dropdown.Option('attr:' + c, f'Attribute: {c}') for c in columns]
         keys = {o.key for o in name_opts}
+        self._name_keys = keys
         self.dd_name = ft.Dropdown(label='Plot names from', dense=True, width=300, options=name_opts,
                                    value=last.get('name_from') if last.get('name_from') in keys else NAME_LABEL)
         self.dd_name.on_select = ch
@@ -64,6 +68,7 @@ class MyMapsDialog:
         self.plots_box = ft.Row([self.dd_name], wrap=True)
         self.outline_box = ft.Row([self.dd_method], wrap=True)
         self.btn_run = ft.Button('Export', icon=ft.Icons.PLAY_ARROW, on_click=lambda e: self._run())
+        self.presets = PresetBar('mymaps', presets[0], presets[1], self.remembered, self.apply) if presets else None
 
         async def _pick(e):
             p = await pick_folder(self.tf_dir.value)
@@ -73,7 +78,7 @@ class MyMapsDialog:
 
         self.dialog = ft.AlertDialog(
             modal=True, title=ft.Text('Export for Google My Maps'),
-            content=ft.Container(width=640, content=ft.Column([
+            content=ft.Container(width=640, content=ft.Column(([self.presets.control] if self.presets else []) + [
                 self.summary,
                 self.rg_mode,
                 self.plots_box,
@@ -91,6 +96,24 @@ class MyMapsDialog:
                 hint(HOW_TO, theme),
             ], spacing=10, tight=True, scroll=ft.ScrollMode.AUTO)),
             actions=[ft.TextButton('Cancel', on_click=lambda e: close_dialog(page)), self.btn_run])
+        self._update()
+
+    def apply(self, d: dict) -> None:
+        """Load a saved setup (a preset, or the project's last choices) into the fields.
+
+        A plot-name attribute this selection does not have falls back to the label.
+        """
+        d = d or {}
+        self.rg_mode.value = d.get('mode') if d.get('mode') in ('plots', 'outlines') else 'plots'
+        self.dd_name.value = d.get('name_from') if d.get('name_from') in self._name_keys else NAME_LABEL
+        self.dd_method.value = d.get('method') if d.get('method') in ('corners', 'hull') else 'corners'
+        self.tf_dir.value = d.get('out_dir', '') or ''
+        self.tf_template.value = d.get('template', '') or ''
+        self.cb_sub.value = bool(d.get('subfolder', False))
+        self.ep_src.set(d.get('src_epsg') or self.map_epsg)
+        self.tf_dec.value = str(d.get('decimals', 7))
+        self.cb_attrs.value = bool(d.get('include_attrs', True))
+        self.cb_kmz.value = bool(d.get('kmz', False))
         self._update()
 
     def options(self):

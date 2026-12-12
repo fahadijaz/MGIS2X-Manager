@@ -8,12 +8,15 @@ from ..ops.export_job import ExportOptions, plan_summary
 from ..ops.naming import is_under_onedrive
 from .common import close_dialog, pick_folder
 from .epsg import EpsgPicker
+from .preset_bar import PresetBar
 
 class ExportDialog:
     """Build with the layers to export and the last choices; ``on_run(opts)`` starts the job."""
 
-    def __init__(self, page, theme, layers, map_epsg, last: dict, on_run):
+    def __init__(self, page, theme, layers, map_epsg, last: dict, on_run, presets=None):
+        """``presets``: optional (settings, persist) to show the preset row."""
         self.page = page
+        self.map_epsg = map_epsg
         self.t = theme
         self.layers = layers
         self.on_run = on_run
@@ -36,6 +39,7 @@ class ExportDialog:
         self.summary = ft.Text('', size=12)
         self.warn = ft.Text('', size=11, color=theme.warn(), visible=False)
         self.btn_run = ft.Button('Export', icon=ft.Icons.PLAY_ARROW, on_click=lambda e: self._run())
+        self.presets = PresetBar('export', presets[0], presets[1], self.remembered, self.apply) if presets else None
 
         async def _pick(tf):
             p = await pick_folder(tf.value)
@@ -51,7 +55,7 @@ class ExportDialog:
 
         self.dialog = ft.AlertDialog(
             modal=True, title=ft.Text('Export layers'),
-            content=ft.Container(width=620, content=ft.Column([
+            content=ft.Container(width=620, content=ft.Column(([self.presets.control] if self.presets else []) + [
                 self.summary,
                 ft.Row([self.cb_geo, self.tf_geo, ft.IconButton(ft.Icons.FOLDER_OPEN, on_click=_pick_geo)]),
                 ft.Row([self.cb_shp, self.tf_shp, ft.IconButton(ft.Icons.FOLDER_OPEN, on_click=_pick_shp)]),
@@ -68,6 +72,18 @@ class ExportDialog:
         self._update()
 
     # ------------------------------------------------------------------
+    def apply(self, d: dict) -> None:
+        """Load a saved setup (a preset, or the project's last choices) into the fields."""
+        d = d or {}
+        self.cb_geo.value = bool(d.get('geojson', True))
+        self.tf_geo.value = d.get('geojson_dir', '') or ''
+        self.cb_shp.value = bool(d.get('shp', False))
+        self.tf_shp.value = d.get('shp_dir', '') or ''
+        self.ep_src.set(d.get('src_epsg') or self.map_epsg or 25832)
+        self.ep_dst.set(d.get('dst_epsg'))
+        self.cb_split.value = bool(d.get('split', False))
+        self._update()
+
     def options(self):
         """(ExportOptions or None, error text)."""
         src, e1 = self.ep_src.get()

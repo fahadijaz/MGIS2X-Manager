@@ -502,7 +502,8 @@ class ProjectView:
             return
         ExportDialog(self.page, self.t, targets, self.session.map_epsg,
                      self._with_default_dir(self.state.get('export'), ('geojson_dir', 'shp_dir')),
-                     on_run=lambda opts, remembered: self._run_export(targets, opts, remembered)).open()
+                     on_run=lambda opts, remembered: self._run_export(targets, opts, remembered),
+                     presets=(self.settings, self._persist_settings)).open()
 
     def _run_export(self, layers, opts, remembered):
         self.state['export'] = remembered
@@ -533,7 +534,8 @@ class ProjectView:
         name = self.session.name or os.path.splitext(os.path.basename(self.session.path or ''))[0] or 'project'
         MyMapsDialog(self.page, self.t, targets, name, self.session.map_epsg,
                      self._with_default_dir(self.state.get('mymaps'), ('out_dir',)),
-                     on_run=lambda opts, remembered: self._run_mymaps(targets, opts, remembered)).open()
+                     on_run=lambda opts, remembered: self._run_mymaps(targets, opts, remembered),
+                     presets=(self.settings, self._persist_settings)).open()
 
     def _run_mymaps(self, layers, opts, remembered):
         self.state['mymaps'] = remembered

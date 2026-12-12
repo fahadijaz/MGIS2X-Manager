@@ -449,3 +449,66 @@ def test_project_report_dialog_and_job(view, tmp_path):
     (f,) = os.listdir(tmp_path / 'rep')
     assert f.startswith('Season_2026_report_') and f.endswith('.html')
     assert view.settings['report']['out_dir'] == str(tmp_path / 'rep')
+
+
+# --- M5: export presets -------------------------------------------------------------
+
+
+def test_export_dialog_presets(view, tmp_path):
+    view._on_toggle(0, True)
+    targets = view._export_targets()
+    persisted = []
+    d = ExportDialog(view.page, view.t, targets, 25832, {}, on_run=lambda *a: None,
+                     presets=(view.settings, lambda: persisted.append(1)))
+    assert d.presets is not None and d.presets.dd.options == []
+    d.tf_geo.value = str(tmp_path / 'g')
+    d.cb_shp.value = True
+    d.tf_shp.value = str(tmp_path / 's')
+    d.ep_dst.set(4326)
+    d.presets.save('Both 4326')
+    assert persisted and view.settings['presets']['export']['Both 4326']['dst_epsg'] == 4326
+    d.presets.save('')
+    assert 'needs a name' in d.presets.status.value
+    d.apply({})  # back to defaults
+    assert not d.cb_shp.value and d.ep_dst.get() == (None, '')
+    d.presets.load('Both 4326')
+    assert d.cb_shp.value and d.tf_shp.value == str(tmp_path / 's') and d.ep_dst.get() == (4326, '')
+    assert not d.btn_run.disabled
+    # a new dialog lists the preset; delete removes it
+    d2 = ExportDialog(view.page, view.t, targets, 25832, {}, on_run=lambda *a: None,
+                      presets=(view.settings, lambda: None))
+    assert [o.key for o in d2.presets.dd.options] == ['Both 4326']
+    d2.presets.delete('Both 4326')
+    assert view.settings['presets']['export'] == {}
+
+
+def test_mymaps_dialog_presets(view, tmp_path):
+    view._on_toggle(0, True)
+    targets = view._export_targets()
+    d = MyMapsDialog(view.page, view.t, targets, 'Season 2026', 25832, {}, on_run=lambda *a: None,
+                     presets=(view.settings, lambda: None))
+    d.rg_mode.value = 'outlines'
+    d.dd_method.value = 'hull'
+    d.tf_dir.value = str(tmp_path)
+    d.tf_template.value = '{project}_outlines'
+    d.dd_name.value = 'attr:Rute'
+    d.presets.save('Outlines hull')
+    d.apply({})
+    assert d.rg_mode.value == 'plots' and d.tf_dir.value == ''
+    d.presets.load('Outlines hull')
+    assert d.rg_mode.value == 'outlines' and d.dd_method.value == 'hull' and d.outline_box.visible
+    assert d.tf_template.value == '{project}_outlines' and not d.btn_run.disabled
+    # the same preset in a selection without that attribute falls back to the label
+    view._clear_selection()
+    view._on_toggle(2, True)
+    d2 = MyMapsDialog(view.page, view.t, view._export_targets(), 'Season 2026', 25832, {},
+                      on_run=lambda *a: None, presets=(view.settings, lambda: None))
+    d2.presets.load('Outlines hull')
+    assert d2.dd_name.value == 'label'
+
+
+def test_dialogs_from_view_show_presets(view):
+    view._on_toggle(0, True)
+    view.open_export()
+    content = view.page.dialogs[-1].content.content.controls
+    assert isinstance(content[0], ft.Row)  # preset row first
