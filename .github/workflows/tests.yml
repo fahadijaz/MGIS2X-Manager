@@ -40,13 +40,15 @@ jobs:
           python-version: '3.12'
       - name: Install
         run: python -m pip install -e . pyinstaller
-      - name: Build
-        run: pyinstaller --noconfirm packaging/mgis2x.spec
-      - name: Debug flet_desktop
+      - name: Put the window program inside the package (no download on first start)
         shell: pwsh
         run: |
-          python -c "import flet_desktop, inspect; print(open(flet_desktop.__file__).read())"
-          Get-ChildItem "$env:USERPROFILE/.flet" -Recurse -Depth 3 -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }
+          $ver = python -c "import flet_desktop.version as v; print(v.version)"
+          $dir = python -c "import flet_desktop; print(flet_desktop.get_package_bin_dir())"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Invoke-WebRequest "https://github.com/flet-dev/flet/releases/download/v$ver/flet-windows.zip" -OutFile "$dir/flet-windows.zip"
+      - name: Build
+        run: pyinstaller --noconfirm packaging/mgis2x.spec
       - name: Add the .NET runtime
         shell: pwsh
         run: |
@@ -66,6 +68,8 @@ jobs:
           if ($out -match 'Manager unknown') { throw 'version missing' }
           & "$app/mgis2x-cli.exe" layers --help | Out-Null
           if ($LASTEXITCODE -ne 0) { throw 'cli help failed' }
+          if (-not (Test-Path "$app/_internal/flet_desktop/app/flet-windows.zip")) { throw 'window program is not inside the package' }
+          Remove-Item -Recurse -Force "$env:USERPROFILE/.flet/client" -ErrorAction SilentlyContinue
           $p = Start-Process "$app/MGIS2X-Manager.exe" -PassThru
           $seen = $false
           foreach ($i in 1..30) {
@@ -73,10 +77,10 @@ jobs:
             if ($p.HasExited) { throw "window program exited with code $($p.ExitCode)" }
             if (Get-Process -Name flet -ErrorAction SilentlyContinue) { $seen = $true; break }
           }
-          Get-Process -Name flet -ErrorAction SilentlyContinue | ForEach-Object { "window process: $($_.Path)" }
-          Get-ChildItem -Recurse $app -Include 'flet*.zip','flet.exe','flet*.tar.gz' | ForEach-Object { "packaged: $($_.FullName) $([math]::Round($_.Length/1MB)) MB" }
-          Get-ChildItem "$app/_internal/flet_desktop" -Recurse -Depth 2 -ErrorAction SilentlyContinue | Select-Object -First 30 | ForEach-Object { $_.FullName }
           if (-not $seen) { throw 'the app window process did not start' }
+          $wp = (Get-Process -Name flet | Select-Object -First 1).Path
+          "window process: $wp"
+          if ($wp -notmatch 'flet-desktop-\w+-[\d.]+-[0-9a-f]{12}') { throw 'the window program was downloaded instead of taken from the package' }
           Start-Sleep -Seconds 5
           if ($p.HasExited) { throw 'window program exited early' }
           Get-Process -Name flet -ErrorAction SilentlyContinue | Stop-Process -Force
