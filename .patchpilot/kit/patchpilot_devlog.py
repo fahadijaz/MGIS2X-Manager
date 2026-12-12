@@ -49,6 +49,7 @@ DOCS = (
     ("PP_INTERNALS.md", "pp", "author"),
     ("operator_prompt.md", "pp", "author"),
     ("AGENT_GIT_WORKFLOW.md", "pp", "author"),
+    ("AGENT_QUICK_CARD.md", "pp", "author"),
     ("patchpilot_agent_guide.md", "pp", "generated"),
     ("DOCS_MAP.md", "pp", "generated"),
 )
@@ -69,7 +70,7 @@ _PP_ONLY_DOCS = tuple(doc_names("pp"))
 # In a managed project, a root-level file with one of these names is the
 # project's own and is left where it is.
 _NOT_MIGRATED_IN_PROJECTS = ("PP_INTERNALS.md", "AGENT_GIT_WORKFLOW.md",
-                             "DOCS_MAP.md")
+                             "AGENT_QUICK_CARD.md", "DOCS_MAP.md")
 
 _HEADER = """# Development Log
 

@@ -59,7 +59,8 @@ FILES = (
 
 # Docs only PatchPilot's own repository keeps, next to the files above.
 PP_EXTRA = ("docs/PP_INTERNALS.md", "docs/operator_prompt.md",
-            "docs/AGENT_GIT_WORKFLOW.md", "docs/patchpilot_agent_guide.md",
+            "docs/AGENT_GIT_WORKFLOW.md", "docs/AGENT_QUICK_CARD.md",
+            "docs/patchpilot_agent_guide.md",
             "docs/DOCS_MAP.md")
 
 _LEGACY = ("BOOTSTRAP.md", "PP_BOOTSTRAP.md", "HANDOFF.md", "DEVLOG.md",

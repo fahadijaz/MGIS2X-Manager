@@ -1,0 +1,44 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "record-kit-update-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Update the change-record kit to the version the operator supplied.",
+  "commit": {
+    "message": "The change-recording kit is updated to the newer version supplied by the operator. Changes are now previewed before they are committed, the test run is measured by the tool instead of reported by the author, each change lists its own files, and lessons learned can be recorded with a change."
+  },
+  "devlog_note": "Replaced .patchpilot/kit/ and AGENT_WORKFLOW.md with the supplied kit, added QUICK.md, refreshed the 'Recording changes' section of AGENTS.md from the kit's AGENTS-section.md and the matching line in docs/development.md. .patchpilot/changes/ untouched. Before installing: unpacked in an empty folder, read the workflow, scanned the code (only git and the test command are run; one file removal in the doc-layout conversion), tried --help and --learnings on a scratch clone. From now on: --preview before --commit, --test-cmd \"python -m pytest -q\", 'files' listed, 'learnings' filled when there is one.",
+  "files": [
+    ".patchpilot/AGENT_WORKFLOW.md",
+    ".patchpilot/QUICK.md",
+    ".patchpilot/kit/KIT_VERSION",
+    ".patchpilot/kit/patchpilot_devlog.py",
+    ".patchpilot/kit/patchpilot_doclayout.py",
+    ".patchpilot/kit/patchpilot_pipeline.py",
+    ".patchpilot/kit/patchpilot_record.py",
+    ".patchpilot/kit/patchpilot_version.py",
+    "AGENTS.md",
+    "docs/development.md",
+    ".patchpilot/changes/record-kit-update-v1.json"
+  ],
+  "learnings": [
+    {
+      "kind": "tool",
+      "text": "The kit first installed here was older than the operator's guideline for it; running the record tool's --help showed the missing options, and the operator then supplied the newer kit."
+    },
+    {
+      "kind": "worked",
+      "text": "Unpacking a supplied tool in an empty folder, reading its workflow and trying it on a scratch clone before installing it."
+    }
+  ],
+  "tests_author": {
+    "summary": "92 passed, 6 skipped",
+    "skipped_reason": "Flet and pyproj are not installed in the Linux workspace; Windows CI runs those tests"
+  },
+  "created": "2026-12-12T09:05:11Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "92 passed, 6 skipped in 0.39s"
+  }
+}

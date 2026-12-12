@@ -42,7 +42,7 @@ Real-data checks (vendor DLLs, real projects, MiniGIS, Google My Maps) are done 
 - `cli.py` must never import Flet (a test checks this), so the command line works on machines without the UI packages. Put anything both the app and the command line need in the backends, not in `ui/`.
 - Flet is pinned to 1.0.3 because its API changes between releases.
 - Extend `tests/fakes.py` rather than mocking .NET objects ad hoc.
-- Every change is recorded and committed with `python .patchpilot/kit/patchpilot_record.py`; see `.patchpilot/AGENT_WORKFLOW.md`. The version in `pyproject.toml`, `CHANGELOG.md`, `docs/history/` and `docs/decisions/` are written by that tool, never by hand. The app reads its version from package metadata.
+- Every change is recorded and committed with `python .patchpilot/kit/patchpilot_record.py`; see `.patchpilot/AGENT_WORKFLOW.md` (`.patchpilot/QUICK.md` for a routine commit). Preview first, list the change's files in the record, and commit with `--test-cmd "python -m pytest -q"` so the test result is measured. The version in `pyproject.toml`, `CHANGELOG.md`, `docs/history/` and `docs/decisions/` are written by that tool, never by hand. The app reads its version from package metadata.
 
 ## Things that bit earlier developers
 

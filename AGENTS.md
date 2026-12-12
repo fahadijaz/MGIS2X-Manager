@@ -2,7 +2,7 @@
 
 ## Recording changes
 
-Before you commit anything to this repository, read `.patchpilot/AGENT_WORKFLOW.md` and follow it. Every change is committed through `python .patchpilot/kit/patchpilot_record.py`, which keeps the version, changelog and change history in step. Everything you need is in this repository.
+Before you commit anything to this repository, read `.patchpilot/AGENT_WORKFLOW.md` and follow it. For a routine commit after that, `.patchpilot/QUICK.md` holds the steps on one screen. Every change is committed through `python .patchpilot/kit/patchpilot_record.py`, which keeps the version, changelog and change history in step. Everything you need is in this repository.
 
 ## Project rules
 

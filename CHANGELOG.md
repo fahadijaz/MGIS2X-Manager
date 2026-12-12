@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.10.0+b1] - 2026-12-12
+
+- Update the change-record kit to the version the operator supplied.
+  (`record-kit-update-v1`, minor, from 0.9.0+b1)
+
 ## [0.9.0+b1] - 2026-12-12
 
 - Command line: list layers, export, export for My Maps and write the project report from a terminal, with the browser's filters, saved selection sets and presets.

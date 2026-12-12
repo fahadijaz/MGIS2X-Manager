@@ -89,6 +89,11 @@ def apply_version_step(root, pkg, result, manual_major=False, log=print,
         to_bump = _gate_major(pkg, result, manual_major, log)
         vc = pv.bump_for(to_bump, result,
                          app_dir=app_dir if app_dir is not None else root)
+        if vc is None and pv.version_file(
+                app_dir if app_dir is not None else root) is None:
+            # said out loud: a project in another language would
+            # otherwise lose its version and changelog without a word
+            _say(log, "[PP] WARNING: " + pv.NO_VERSION_FILE_HINT)
         if vc:
             result.version_change = vc
             if vc.get("written"):
@@ -115,9 +120,9 @@ def apply_version_step(root, pkg, result, manual_major=False, log=print,
         except Exception as exc:
             _say(log, f"[PP] version log skipped: {exc}")
         files = list(getattr(result, "changed", None) or [])
-        if not any(c[0] == "pyproject.toml" for c in files):
-            files.append(("pyproject.toml", vc.get("old", ""),
-                          vc.get("new", "")))
+        vfile = vc.get("file") or "pyproject.toml"
+        if not any(c[0] == vfile for c in files):
+            files.append((vfile, vc.get("old", ""), vc.get("new", "")))
             result.changed = files
     return vc
 

@@ -1,4 +1,22 @@
-"""PatchPilot version helper. Single source of truth: pyproject.toml [project].version."""
+"""Version helper.
+
+PatchPilot's own version is ``pyproject.toml`` ``[project].version``.
+A managed project keeps its version in the first of ``VERSION_FILES``
+that exists and holds a version (see ``version_file``):
+
+- ``pyproject.toml``: ``[project]`` ``version = "1.2.3"`` (Python)
+- ``package.json``: top-level ``"version": "1.2.3"`` (Node)
+- ``VERSION``: a plain file with one line, ``1.2.3`` (any language)
+
+A project with none of them gets no version bump and no changelog
+entry; callers report that instead of skipping it silently
+(``NO_VERSION_FILE_HINT``).
+
+Known limits: ``package-lock.json`` is not rewritten (npm refreshes it
+on the next install), and ``Cargo.toml`` is not supported because
+``Cargo.lock`` would have to change with it; such projects can add a
+``VERSION`` file.
+"""
 from __future__ import annotations
 
 import os
@@ -37,6 +55,63 @@ def app_version() -> str:
             pass
     _CACHE = v
     return v
+
+
+VERSION_FILES = ("pyproject.toml", "package.json", "VERSION")
+NO_VERSION_FILE_HINT = (
+    "no version file found (looked for " + ", ".join(VERSION_FILES)
+    + "): the version bump and the changelog entry are skipped. To turn "
+    "them on, add a file named VERSION containing one line such as 0.1.0")
+
+
+def _raw_version(root, name):
+    """The version text in ``root/name``, or "" when the file is absent,
+    unreadable or holds no version. Never raises."""
+    import json as _json
+    import re as _re
+    path = os.path.join(root, name)
+    if not os.path.isfile(path):
+        return ""
+    try:
+        if name == "pyproject.toml":
+            if tomllib is not None:
+                with open(path, "rb") as fh:
+                    data = tomllib.load(fh)
+                return str((data.get("project") or {}).get("version")
+                           or "").strip()
+            # Python < 3.11 has no tomllib: read the line write_full
+            # rewrites, so reading and writing agree.
+            in_project = False
+            with open(path, encoding="utf-8") as fh:
+                for ln in fh:
+                    s = ln.strip()
+                    if s == "[project]":
+                        in_project = True
+                    elif in_project and s.startswith("["):
+                        in_project = False
+                    elif in_project and s.startswith("version"):
+                        m = _re.match(r'version\s*=\s*"([^"]*)"', s)
+                        return m.group(1).strip() if m else ""
+            return ""
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        if name == "package.json":
+            v = _json.loads(text).get("version")
+            return v.strip() if isinstance(v, str) else ""
+        first = text.strip().splitlines()[0].strip() if text.strip() else ""
+        return first if _re.match(r"^\d+(\.\d+){0,2}([-+].*)?$", first) \
+            else ""
+    except Exception:
+        return ""
+
+
+def version_file(root):
+    """Name of the file that holds ``root``'s version (one of
+    ``VERSION_FILES``), or None when the project has none."""
+    for name in VERSION_FILES:
+        if _raw_version(root, name):
+            return name
+    return None
 
 
 def _parse(raw):
@@ -78,48 +153,64 @@ def _format(d):
 
 
 def read_full(app_dir=None):
-    """Read the parsed version dict from <app_dir>/pyproject.toml."""
+    """Read the parsed version dict from the project's version file
+    (``version_file``); 0.0.0 when there is none."""
     here = app_dir or os.path.dirname(os.path.abspath(__file__))
-    pyproj = os.path.join(here, "pyproject.toml")
-    if tomllib is None or not os.path.isfile(pyproj):
-        return _parse("0.0.0")
-    try:
-        with open(pyproj, "rb") as fh:
-            data = tomllib.load(fh)
-        raw = ((data.get("project") or {}).get("version") or "").strip()
-        return _parse(raw)
-    except Exception:
-        return _parse("0.0.0")
+    name = version_file(here)
+    return _parse(_raw_version(here, name) if name else "0.0.0")
 
 
 def write_full(d, app_dir=None):
-    """Rewrite [project].version in pyproject.toml. Preserves all other lines."""
+    """Write version ``d`` to the project's version file, keeping every
+    other byte of the file. Returns True when the file was rewritten."""
+    import re as _re
     here = app_dir or os.path.dirname(os.path.abspath(__file__))
-    pyproj = os.path.join(here, "pyproject.toml")
-    if not os.path.isfile(pyproj):
+    name = version_file(here)
+    if name is None:
         return False
+    path = os.path.join(here, name)
     new_ver = _format(d)
     try:
-        with open(pyproj, "r", encoding="utf-8") as fh:
-            lines = fh.readlines()
-        changed = False
-        in_project = False
-        for i, ln in enumerate(lines):
-            stripped = ln.strip()
-            if stripped == "[project]":
-                in_project = True
-                continue
-            if in_project and stripped.startswith("["):
-                in_project = False
-                continue
-            if in_project and stripped.startswith("version"):
-                lines[i] = 'version = "%s"\n' % new_ver
-                changed = True
-                break
-        if not changed:
-            return False
-        with open(pyproj, "w", encoding="utf-8", newline="\n") as fh:
-            fh.writelines(lines)
+        if name == "VERSION":
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(new_ver + "\n")
+        elif name == "package.json":
+            # A text substitution, not json.dump: key order, indentation
+            # and line endings of the owner's file stay as they are. The
+            # exact old value is matched so a dependency's "version" key
+            # is not hit by accident.
+            # Bytes in, bytes out: no newline translation either way.
+            with open(path, "rb") as fh:
+                text = fh.read().decode("utf-8")
+            old = _re.escape(_raw_version(here, name))
+            new_text, n = _re.subn(r'("version"\s*:\s*")' + old + '(")',
+                                   lambda m: m.group(1) + new_ver
+                                   + m.group(2), text, count=1)
+            if not n:
+                return False
+            with open(path, "wb") as fh:
+                fh.write(new_text.encode("utf-8"))
+        else:
+            with open(path, "r", encoding="utf-8") as fh:
+                lines = fh.readlines()
+            changed = False
+            in_project = False
+            for i, ln in enumerate(lines):
+                stripped = ln.strip()
+                if stripped == "[project]":
+                    in_project = True
+                    continue
+                if in_project and stripped.startswith("["):
+                    in_project = False
+                    continue
+                if in_project and stripped.startswith("version"):
+                    lines[i] = 'version = "%s"\n' % new_ver
+                    changed = True
+                    break
+            if not changed:
+                return False
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.writelines(lines)
         global _CACHE
         _CACHE = None
         return True
@@ -352,13 +443,17 @@ def append_version_log(root, vc, pkg=None):
 
 
 def bump_for(pkg, result, app_dir=None, settings_app_dir=None):
-    """Bump the target project's pyproject.toml after a successful apply."""
+    """Bump the target project's version file after a successful apply.
+
+    Returns None when the project has no version file (the caller says
+    so; see ``NO_VERSION_FILE_HINT``). The returned dict names the file
+    under ``file``."""
     if getattr(result, "status", "") != "applied":
         return None
     pp_dir = os.path.dirname(os.path.abspath(__file__))
     target = app_dir or pp_dir
-    pyproj = os.path.join(target, "pyproject.toml")
-    if not os.path.isfile(pyproj):
+    vfile = version_file(target)
+    if vfile is None:
         return None
     is_self = (os.path.normcase(os.path.abspath(target))
                == os.path.normcase(pp_dir))
@@ -367,7 +462,7 @@ def bump_for(pkg, result, app_dir=None, settings_app_dir=None):
     kind = _bump_type(pkg, result)
     if kind == "skip":
         return {"kind": "skip", "old": old_str, "new": old_str,
-                "written": False, "is_self": is_self}
+                "written": False, "is_self": is_self, "file": vfile}
     new = dict(old)
     if kind == "none":
         new["build"] = (new.get("build") or 0) + 1
@@ -388,7 +483,7 @@ def bump_for(pkg, result, app_dir=None, settings_app_dir=None):
     new_str = _format(new)
     ok = write_full(new, target)
     vc = {"kind": kind, "old": old_str, "new": new_str,
-          "written": ok, "is_self": is_self}
+          "written": ok, "is_self": is_self, "file": vfile}
     if ok:
         try:
             append_version_log(target, vc, pkg)

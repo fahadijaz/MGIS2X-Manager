@@ -4,6 +4,8 @@ You are developing **this project**. You commit directly to its GitHub repositor
 
 Everything you need is in this repository, under `.patchpilot/`. You never need any other repository.
 
+**Routine commit and you have read this file before?** `.patchpilot/QUICK.md` holds the same steps on one screen.
+
 Background, so the names make sense: the project owner runs a desktop tool called PatchPilot on their PC. After they pull your commits it runs the tests and lists each change in its history. You do not run, install or modify PatchPilot, and you do not develop it. You only leave it a small record with each commit.
 
 ---
@@ -13,6 +15,7 @@ Background, so the names make sense: the project owner runs a desktop tool calle
 | Path | What it is | Do you edit it? |
 |---|---|---|
 | `.patchpilot/AGENT_WORKFLOW.md` | This file | No |
+| `.patchpilot/QUICK.md` | The steps for one routine commit, on one screen | No |
 | `.patchpilot/kit/` | The record tool: five Python files, standard library only | No |
 | `.patchpilot/kit/KIT_VERSION` | Which version of the tool this is | No |
 | `.patchpilot/changes/<change_id>.json` | One record per change, written by the tool | No (the tool writes it) |
@@ -65,20 +68,28 @@ Run everything from the repository root.
      "commit": {"message": "Two to four sentences: what, why, what the owner will notice."},
      "devlog_note": "Technical notes for the next developer: what you touched, what you verified, what you left out.",
      "decision": {"title": "Short name of the decision", "body": "What was decided, why, and what was rejected. Only when this change settles a question a later developer would otherwise reopen."},
+     "files": ["src/app.py", "tests/test_app.py"],
+     "learnings": [{"kind": "correction", "text": "What the owner corrected, or what you learned, in one sentence."}],
      "tests_author": {"summary": "120 passed, 2 skipped", "skipped_reason": "why, if any were skipped"}
    }
    ```
-5. **Record and commit.** One command. It bumps the version, writes the history files, stages exactly your change plus that history, and commits with your message:
+5. **Preview.** Nothing is written; you see exactly what would be staged:
    ```
-   python .patchpilot/kit/patchpilot_record.py /tmp/change.json --commit
+   python .patchpilot/kit/patchpilot_record.py /tmp/change.json --preview
    ```
+   Fix every `BLOCKED` line (a file that looks like a secret: add it to `.gitignore`) and read every `WARNING`.
+6. **Record and commit.** One command. It runs the tests, bumps the version, writes the history files, stages exactly your change plus that history, and commits with your message:
+   ```
+   python .patchpilot/kit/patchpilot_record.py /tmp/change.json --commit --test-cmd "python -m pytest -q"
+   ```
+   Use the project's own test command. If the tests fail, nothing is recorded or committed. Without `--test-cmd` the commit message says the test result is "reported by the author, not measured": use that only when the tests cannot run where you work, and say why in `tests_author.skipped_reason`.
    Add `--trailer "..."` once for each extra commit-message line your environment requires (co-author or session lines).
-6. **Get it onto `main` yourself.** The owner does not merge pull requests; never leave one waiting for them unless they asked to review that change.
+7. **Get it onto `main` yourself.** The owner does not merge pull requests; never leave one waiting for them unless they asked to review that change.
    - If the repository has no automated checks on GitHub, or the tool printed a `patch` or `none` bump (fixes, docs, edits to existing code): `git push origin HEAD:main`.
    - If it has automated checks and the tool printed `minor` or `major` (new files, deleted or renamed files, structural changes): push a branch and open a pull request so the checks run, wait until they pass, then move `main` forward yourself with `git push origin HEAD:main` (the pull request closes by itself). If a check fails, fix it on the branch first.
-7. **Tell the owner** what changed, in plain language. You do not wait for them to sync.
+8. **Tell the owner** what changed, in plain language, and what you could not test. You do not wait for them to sync.
 
-Chain steps 3 to 6 so that a failure stops the chain (`&&` or `set -e`). A commit must never run after a failed test or a failed edit.
+Chain steps 3 to 7 so that a failure stops the chain (`&&` or `set -e`). A commit must never run after a failed test or a failed edit.
 
 ## Change record fields
 
@@ -93,13 +104,20 @@ Chain steps 3 to 6 so that a failure stops the chain (`&&` or `set -e`). A commi
 | `decision` | no | `{"title": "...", "body": "..."}`. The tool numbers it and appends it to the current decisions file. Use it when the owner chose between options, or when you picked an approach for a reason that is not obvious from the code |
 | `devlog_between` | no | what happened since the previous change (decisions, owner requests) |
 | `bootstrap_sections` | no | `{"Section name": "new text"}` rewrites sections of `docs/status.md`; refresh `Project state` when it changes |
-| `files` | no | leave out: the tool takes every uncommitted path. Never list `pyproject.toml` |
-| `tests_author` | no | your own test run, shown to the owner next to theirs |
+| `files` | no | the paths that belong to this change. **List them.** Left out, the tool takes every uncommitted file in the working tree, including ones you did not mean to commit. Never list the version file (`pyproject.toml`, `package.json` or `VERSION`) |
+| `allow_sensitive` | no | paths the tool may commit although their names look like secrets (`.env`, `*.pem`, `*.key`, `credentials.json`, ...). Only for files that hold no secret, such as a public test certificate |
+| `learnings` | no | what this change taught you: a list of `{"kind": "...", "text": "..."}` with kind `mistake`, `correction` (the owner corrected you), `preference` (how the owner wants things), `worked`, `tool` (a tool problem) or `note`. Kept in the record and the change history. `python .patchpilot/kit/patchpilot_record.py --learnings` prints all of them |
+| `tests_author` | no | your own test run, shown to the owner next to theirs. It is your claim, and the commit message says so unless `--test-cmd` measured it |
+
+## Versions
+
+The tool keeps the version in the first of these files that exists and holds a version: `pyproject.toml` (`[project]` `version`), `package.json` (top-level `"version"`), `VERSION` (one line, for example `0.1.0`). If the project has none, the tool prints a warning and writes no version bump and no `CHANGELOG.md` entry; the change history is still written. To turn versions on in such a project, add a `VERSION` file as its own change. `package-lock.json` and `Cargo.toml` are not rewritten.
 
 ## Rules
 
 - **One change, one record, one commit.** Do not squash several records into one commit. Do not amend or rebase commits that are already pushed.
-- **Never edit by hand:** the version in `pyproject.toml`, `CHANGELOG.md`, anything under `docs/history/` or `docs/decisions/`, or anything under `.patchpilot/`. To correct an earlier decision, record a new one that says which number it replaces.
+- **Never commit secrets.** Keys, passwords and tokens stay out of the repository; the tool refuses files whose names look like secrets, but it cannot see a secret pasted into an ordinary file. Check your diff.
+- **Never edit by hand:** the version in the version file, `CHANGELOG.md`, anything under `docs/history/` or `docs/decisions/`, or anything under `.patchpilot/`. To correct an earlier decision, record a new one that says which number it replaces.
 - **Update the other docs yourself, in the same commit,** when your change makes them wrong: `README.md`, `docs/development.md`, `docs/architecture.md`, `docs/TROUBLESHOOTING.md`. Keep `docs/status.md` true through `bootstrap_sections`.
 - **Do not add other doc files** for things these files cover. A new doc is for a subject none of them holds.
 - **Commit messages name no tools.** Say what changed for the user: no tool names, no change ids, no prefixes. The same goes for `README.md`, code comments and docstrings.

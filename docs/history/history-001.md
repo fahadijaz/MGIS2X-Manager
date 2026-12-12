@@ -245,3 +245,36 @@ Project orientation: see `docs/status.md`.
 Third item of milestone M5 in docs/SPEC_v0.2.md. New mgis2x_manager/cli.py: argparse subcommands layers/export/mymaps/report, common filters (--name, --type, --group, --min/--max-objects, --with/--without-attrs, --set), --preset for export and mymaps with command-line values winning, --dry-run, layers --json, -v for the full log, exit codes 0/1/2/130. Jobs run synchronously through JobRunner. The console script now points at cli.entry, which starts the app only when there are no arguments; __main__ does the same. The project loader moved from ui/project_view.py to vendor/reader.load_session so the command line never imports Flet (test_cli_does_not_import_flet checks it in a subprocess). Verified: 92 passed locally; 125 passed on Windows CI.
 
 ---
+## 2026-12-12 09:05 — record-kit-update-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Update the change-record kit to the version the operator supplied.
+
+**Why:** The change-recording kit is updated to the newer version supplied by the operator. Changes are now previewed before they are committed, the test run is measured by the tool instead of reported by the author, each change lists its own files, and lessons learned can be recorded with a change.
+
+**Files:**
+- `.patchpilot/changes/record-kit-update-v1.json`  `new` → `eded9df3ba44ca85`
+- `.patchpilot/AGENT_WORKFLOW.md`  `572f9cbd5563c583` → `e9deea7e11f0ac97`
+- `.patchpilot/QUICK.md`  `new` → `c2748dbee3dfe0ce`
+- `.patchpilot/kit/KIT_VERSION`  `abe4409ef8dd3007` → `878eeb6e4668af75`
+- `.patchpilot/kit/patchpilot_devlog.py`  `1175695838de7471` → `0e7b1bff67bd8187`
+- `.patchpilot/kit/patchpilot_doclayout.py`  `34dbddd5266f4c70` → `d5bd7702f46b6ebc`
+- `.patchpilot/kit/patchpilot_pipeline.py`  `d8bf056812c4b314` → `6e69218dba0ea8f5`
+- `.patchpilot/kit/patchpilot_record.py`  `2b81eab6d687d26b` → `0011c6e8d9c23083`
+- `.patchpilot/kit/patchpilot_version.py`  `65b27e0a2d7247d8` → `91e365ed7fbb1d95`
+- `AGENTS.md`  `70944609187d6619` → `5e151cd5433dca3a`
+- `docs/development.md`  `881c41b018e619da` → `266096d8ce630f00`
+- `pyproject.toml`  `0.9.0+b1` → `0.10.0+b1`
+
+**Tests:** 92/92 tests · 92 passed, 6 skipped in 0.39s
+
+**Notes:**
+
+Replaced .patchpilot/kit/ and AGENT_WORKFLOW.md with the supplied kit, added QUICK.md, refreshed the 'Recording changes' section of AGENTS.md from the kit's AGENTS-section.md and the matching line in docs/development.md. .patchpilot/changes/ untouched. Before installing: unpacked in an empty folder, read the workflow, scanned the code (only git and the test command are run; one file removal in the doc-layout conversion), tried --help and --learnings on a scratch clone. From now on: --preview before --commit, --test-cmd "python -m pytest -q", 'files' listed, 'learnings' filled when there is one.
+
+Learnings:
+- [tool] The kit first installed here was older than the operator's guideline for it; running the record tool's --help showed the missing options, and the operator then supplied the newer kit.
+- [worked] Unpacking a supplied tool in an empty folder, reading its workflow and trying it on a scratch clone before installing it.
+
+---
