@@ -7,6 +7,7 @@ here and never imports Flet::
     mgis2x-manager export  --project P --geojson DIR [--shp DIR] [filters] [--dry-run]
     mgis2x-manager mymaps  --project P --out DIR [--mode plots|outlines] [filters] [--dry-run]
     mgis2x-manager report  --project P --out DIR [--format html|md]
+    mgis2x-manager doctor  (checks that this PC can read MiniGIS projects)
 
 Filters: --name "vollebekk -old" --type polygon --group vollebekk_2026
 --min-objects N --max-objects N --with-attrs/--without-attrs --set NAME
@@ -30,6 +31,7 @@ from .ops.groups import GroupRules, assign_groups
 from .ops.mymaps_job import MyMapsOptions, plan_summary as mymaps_summary, run_mymaps
 from .ops.presets import get_preset
 from .ops.report import FORMATS as REPORT_FORMATS, ReportOptions, run_report
+from .paths import app_dir, default_dll_dir, is_frozen
 from .settings import get_project_state, load_settings
 
 USAGE_ERROR, FAILED, OK, INTERRUPTED = 2, 1, 0, 130
@@ -94,6 +96,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--out', metavar='DIR', required=True)
     p.add_argument('--format', choices=tuple(REPORT_FORMATS), default='html')
     p.add_argument('--no-extents', action='store_true')
+
+    sub.add_parser('doctor', help='check that this PC can read MiniGIS projects')
     return ap
 
 
@@ -188,19 +192,43 @@ def _print_result(res, out, err):
             print(f'  {label}: {name}: {why}', file=err if label == 'Failed' else out)
 
 
+def doctor(settings, out) -> int:
+    """Print what the program found on this PC; 0 when MiniGIS projects can be read."""
+    import platform
+    from . import __version__
+    from .vendor import clr
+    print(f'MGIS2X Manager {__version__}', file=out)
+    print(f'Python {platform.python_version()} ({"packaged build" if is_frozen() else "from source"})', file=out)
+    print(f'Program folder: {app_dir()}', file=out)
+    ok, why = clr.is_available()
+    if ok:
+        where = clr.runtime_directory()
+        kind = 'bundled with the program' if clr._BUNDLED_DOTNET else 'installed on this PC'
+        print(f'.NET runtime: {kind}' + (f' ({where})' if where else ''), file=out)
+        print('MiniGIS support: ready', file=out)
+    else:
+        print(f'MiniGIS support: NOT ready. {why}', file=out)
+    dll = settings.get('mgis_dll') or default_dll_dir()
+    dll_ok, msg = clr.check_dll_dir(dll)
+    print(f'MiniGIS DLL folder: {dll or "(not set)"}: {msg}', file=out)
+    return OK if ok else FAILED
+
+
 def main(argv=None, loader=None, out=None, err=None) -> int:
     """Run one command. ``loader(dll_dir, path, ctx) -> ProjectSession`` (tests pass a fake)."""
     out = out or sys.stdout
     err = err or sys.stderr
     args = build_parser().parse_args(argv)
     settings = load_settings()
+    if args.command == 'doctor':
+        return doctor(settings, out)
     log = (lambda m, e=False: print(m, file=err if e else out)) if args.verbose else None
     runner = JobRunner(spawn=lambda fn: fn(), on_log=log)
     try:
         if loader is None:
             from .vendor.clr import check_dll_dir
             from .vendor.reader import load_session as loader
-            dll = args.dll_dir or settings.get('mgis_dll') or ''
+            dll = args.dll_dir or settings.get('mgis_dll') or default_dll_dir()
             ok, msg = check_dll_dir(dll)
             if not ok:
                 raise CliError(f'MiniGIS DLL folder: {msg} Use --dll-dir or set it in the app.')

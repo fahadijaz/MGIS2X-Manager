@@ -1,25 +1,20 @@
 """Application entry point: ``python -m mgis2x_manager`` or ``mgis2x-manager``."""
-import os
-
 import flet as ft
 
 from . import __version__
+from .paths import default_dll_dir
 from .settings import load_settings, save_settings
 from .ui.common import unavailable_card
 from .ui.project_view import ProjectView
 from .vendor.clr import is_available
-
-# A `_dll` folder at the repository root is the conventional place for the
-# MiniGIS vendor DLLs (git-ignored). Used only when no DLL folder is saved.
-_REPO_DLL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), '_dll')
 
 _THEMES = {'light': ft.ThemeMode.LIGHT, 'dark': ft.ThemeMode.DARK, 'system': ft.ThemeMode.SYSTEM}
 
 
 async def main(page: ft.Page):
     settings = load_settings()
-    if not settings.get('mgis_dll') and os.path.isdir(_REPO_DLL_DIR):
-        settings['mgis_dll'] = _REPO_DLL_DIR
+    if not settings.get('mgis_dll') and default_dll_dir():
+        settings['mgis_dll'] = default_dll_dir()  # `_dll` next to the program
 
     page.title = 'MGIS2X Manager ' + __version__
     page.window.width = 1440
