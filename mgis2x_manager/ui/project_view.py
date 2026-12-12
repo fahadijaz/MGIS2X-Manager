@@ -21,6 +21,7 @@ from ..ops.groups import GroupRules, assign_groups, describe_group, plots_and_ab
 from ..ops.selection import Selection
 from ..settings import add_recent, get_project_state, remove_recent, set_project_state
 from ..vendor.clr import check_dll_dir
+from ..vendor.reader import load_session as vendor_loader
 from .common import Theme, close_dialog, hint, open_folder, pick_file, show_snack
 from .export_dialog import ExportDialog
 from .mymaps_dialog import HOW_TO, MyMapsDialog
@@ -31,31 +32,11 @@ from .preview import PreviewPanel
 from .report_dialog import ReportDialog
 from .settings_dialog import SettingsDialog
 
-_LOADED_DLL_DIRS = set()
-
 THEME_MODES = {'light': ft.ThemeMode.LIGHT, 'dark': ft.ThemeMode.DARK, 'system': ft.ThemeMode.SYSTEM}
 
 SHORTCUTS = (('Ctrl+O', 'Open a project'), ('Ctrl+F', 'Jump to the name filter'),
              ('Ctrl+A', 'Select every shown layer'), ('Ctrl+E', 'Export (Shapefile / GeoJSON)'),
              ('Ctrl+M', 'Export for Google My Maps'), ('Esc', 'Close the preview'), ('F1', 'This list'))
-
-
-def vendor_loader(dll_dir, path, ctx):
-    """Open a real project: load the DLLs (once per folder), deserialise, read layers."""
-    from ..vendor.clr import load_all_dlls
-    from ..vendor.reader import load_project, read_session
-    key = os.path.normcase(os.path.abspath(dll_dir))
-    if key not in _LOADED_DLL_DIRS:
-        ctx.progress(0.02, 'Loading MiniGIS DLLs')
-        load_all_dlls(dll_dir, ctx.log)
-        _LOADED_DLL_DIRS.add(key)
-    ctx.progress(0.05, 'Reading project file')
-    proj = load_project(path, ctx.log)
-    session = read_session(proj, path=path, should_stop=lambda: ctx.cancelled,
-                           on_progress=lambda d, t: ctx.progress(0.05 + 0.95 * d / max(t, 1),
-                                                                 f'Reading layer {d} of {t}'))
-    ctx.check_cancel()
-    return session
 
 
 class ProjectView:

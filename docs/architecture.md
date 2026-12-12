@@ -8,13 +8,14 @@ The app reads a MiniGIS project once into a neutral, .NET-free model; every outp
 |---|---|---|
 | `mgis2x_manager/model.py` | Neutral model: `Feature`, `Column`, `Layer`, `ProjectSession` (lazy, cached features) | standard library |
 | `mgis2x_manager/vendor/clr.py` | CLR start-up, loading every DLL in a folder, assembly lookup, `is_available()` | pythonnet, .NET 7+ |
-| `mgis2x_manager/vendor/reader.py` | `.mgis2x` → `cProject` (protobuf-net) → `ProjectSession`; geometry, attribute and label extraction | `vendor/clr.py`, vendor DLLs |
+| `mgis2x_manager/vendor/reader.py` | `.mgis2x` → `cProject` (protobuf-net) → `ProjectSession`; geometry, attribute and label extraction; `load_session` opens a project as a job step (used by the app and the command line) | `vendor/clr.py`, vendor DLLs |
 | `mgis2x_manager/formats/` | `shp.py`, `geojson.py`, `kml.py` (My Maps KML/KMZ, split at 2,000 features / 5 MB) writers; `crs.py` (EPSG, .prj WKT, transformers); `common.py` (ring closing, degenerate filtering) | pyshp, pyproj |
 | `mgis2x_manager/ops/` | `naming.py` (safe names, OneDrive check), `filter.py` (v0.1 filters and the browser's `LayerFilter`, sorting), `groups.py` (field groups and roles), `selection.py`, `export_job.py` (SHP/GeoJSON export as a job), `mymaps_job.py` (KML export: plots per field or field outlines), `outline.py` (minimum rotated rectangle and convex hull of a layer's plots), `report.py` (project summary as Markdown or HTML), `presets.py` (named export setups), `sketch.py` (preview geometry), `diff.py` (semantic project diff) | model, formats |
 | `mgis2x_manager/jobs.py` | One-at-a-time background jobs: progress 0..1, cancel, log, end-of-job summary | standard library |
 | `mgis2x_manager/export.py` | v0.1 API kept as a facade over the parts above; only tests import it now | all of the above |
 | `mgis2x_manager/ui/` | Flet UI: `project_view.py` (main screen, opening, jobs, selection sets), `layer_table.py`, `filter_panel.py`, `preview.py` (canvas sketch, attributes), `home.py` (first-run setup, recent projects), `settings_dialog.py`, `epsg.py` (EPSG picker), `export_dialog.py`, `mymaps_dialog.py`, `report_dialog.py`, `preset_bar.py`, `common.py` (theme colours, dialogs, pickers) | Flet 1.0.3, ops, jobs |
-| `mgis2x_manager/app.py` | Entry point: window, settings, availability check | ui |
+| `mgis2x_manager/app.py` | Starts the window: settings, availability check | ui |
+| `mgis2x_manager/cli.py` | Console entry point: no arguments starts the app; `layers`, `export`, `mymaps`, `report` run the same filters and jobs in the terminal without importing Flet | ops, jobs, vendor |
 | `mgis2x_manager/settings.py` | Settings file; read-only import of MGIS paths from FlightHub | standard library |
 | `tools/inspect_vendor.py` | Operator tool: dumps vendor types, protobuf tags, per-layer facts, in-memory round trip, schema | vendor DLLs |
 | `tools/mgis_diff.py` | Operator tool: semantic diff of two projects | vendor DLLs |

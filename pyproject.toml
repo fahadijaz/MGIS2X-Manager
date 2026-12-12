@@ -25,7 +25,7 @@ dependencies = [
 dev = ["pytest>=8"]
 
 [project.scripts]
-mgis2x-manager = "mgis2x_manager.app:run"
+mgis2x-manager = "mgis2x_manager.cli:entry"
 
 [tool.setuptools.packages.find]
 include = ["mgis2x_manager*"]

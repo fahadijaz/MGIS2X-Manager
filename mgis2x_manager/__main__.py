@@ -1,4 +1,4 @@
-from .app import run
+from .cli import entry
 
 if __name__ == '__main__':
-    run()
+    entry()
