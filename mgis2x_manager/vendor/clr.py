@@ -10,7 +10,7 @@ import sys
 from typing import Callable, Optional
 
 from ..errors import INSTALL_HINT, MGISUnavailableError
-from ..paths import bundled_dotnet_root
+from ..paths import bundled_dotnet_root, write_runtime_config
 
 # Force CLR to pick the highest installed .NET runtime (7+ required;
 # 8.0.x tested). Without this, a machine with both .NET 6 and 8 picks 6,
@@ -63,7 +63,12 @@ def _ensure_dotnet() -> None:
         # CoreCLR is the modern .NET runtime. The operator's environments
         # all have CoreCLR 6 or newer; netfx fallback would require a code
         # change and is not worth the complexity until a machine needs it.
-        _pn_load('coreclr')
+        cfg = write_runtime_config(_BUNDLED_DOTNET) if _BUNDLED_DOTNET else None
+        if cfg:
+            # packaged build: load exactly the runtime shipped with the program
+            _pn_load('coreclr', runtime_config=cfg, dotnet_root=_BUNDLED_DOTNET)
+        else:
+            _pn_load('coreclr')
         _DOTNET_LOADED = True
     except Exception as _ex:
         _DOTNET_ERROR = (

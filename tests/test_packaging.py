@@ -42,3 +42,15 @@ def test_launcher_and_packaging_files():
         assert os.path.isfile(os.path.join(ROOT, 'packaging', name))
     attrs = open(os.path.join(ROOT, '.gitattributes')).read()
     assert '*.bat text eol=crlf' in attrs
+
+
+def test_bundled_runtime_version_and_config(tmp_path):
+    import json
+    assert paths.bundled_runtime_version(str(tmp_path)) is None
+    assert paths.write_runtime_config(str(tmp_path)) is None
+    for v in ('8.0.9', '8.0.34', '6.0.36', 'notaversion'):
+        (tmp_path / 'shared' / 'Microsoft.NETCore.App' / v).mkdir(parents=True)
+    assert paths.bundled_runtime_version(str(tmp_path)) == '8.0.34'
+    cfg = paths.write_runtime_config(str(tmp_path), str(tmp_path))
+    data = json.load(open(cfg))
+    assert data['runtimeOptions'] == {'tfm': 'net8.0', 'framework': {'name': 'Microsoft.NETCore.App', 'version': '8.0.34'}}
