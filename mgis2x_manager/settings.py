@@ -29,6 +29,7 @@ DEFAULTS = {
     'projects': {},  # per-project state, keyed by project_key(path)
     'default_out_dir': '',  # offered in export dialogs until a project has its own
     'report': {},  # last project-report choices (format, folder, extents)
+    'presets': {},  # {'export': {name: setup}, 'mymaps': {name: setup}}, shared by all projects
     'recent': [],  # [{'path', 'name', 'layers', 'opened'}], newest first
 }
 

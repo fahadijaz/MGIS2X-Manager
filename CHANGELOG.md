@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.8.0+b1] - 2026-12-12
+
+- Named presets in the Export and My Maps dialogs: save the whole setup under a name and load it again in any project.
+  (`export-presets-v1`, minor, from 0.7.0+b1)
+
 ## [0.7.0+b1] - 2026-12-11
 
 - Project report: one HTML or Markdown file summarising every layer and field group, with a list of what needs attention.

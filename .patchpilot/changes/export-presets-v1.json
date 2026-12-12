@@ -1,0 +1,32 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "export-presets-v1",
+  "author": "Claude Opus 5.5",
+  "description": "Named presets in the Export and My Maps dialogs: save the whole setup under a name and load it again in any project.",
+  "commit": {
+    "message": "Both export dialogs now have a preset row. The whole setup of a dialog (formats, folders, coordinate system, My Maps mode, file-name template and so on) can be saved under a name such as \"My Maps per field\" and filled back in with one choice, in any project. Presets can be overwritten and deleted from the same row."
+  },
+  "devlog_note": "Second item of milestone M5 in docs/SPEC_v0.2.md. New ops/presets.py (settings['presets'][kind][name], kinds 'export' and 'mymaps', only known keys stored and returned, tolerant of damaged settings) and ui/preset_bar.py (dropdown loads, save-as field and button, delete, status line). ExportDialog and MyMapsDialog gained apply(d) to load a setup into their fields (a plot-name attribute missing from the current selection falls back to the MiniGIS label) and an optional presets=(settings, persist) argument; the project view passes it. Verified: 84 passed locally; 117 passed on Windows CI.",
+  "bootstrap_sections": {
+    "Project state": "v0.1 and milestones M1-M4 of docs/SPEC_v0.2.md are on main, plus two M5 items (project report, export presets). Remaining M5 items, in order: command line, merged exports, GPX and GeoPackage, CSV-WKT for My Maps. Then M6 offline rename. M7-M8 (writing .mgis2x) wait for the operator's inspection reports. Open: field-group rules are defaults until real layer names arrive; M2-M5 have not yet been tried by the operator on real projects. The record kit in this repository is older than the one in the operator's AgentStartup guidelines (no --preview, --test-cmd or --learnings); the operator decides whether to update it."
+  },
+  "tests_author": {
+    "summary": "84 passed, 6 skipped",
+    "skipped_reason": "Flet and pyproj are not installed in the Linux workspace; Windows CI ran the full suite: 117 passed"
+  },
+  "created": "2026-12-12T00:20:34Z",
+  "files": [
+    "README.md",
+    "docs/architecture.md",
+    "mgis2x_manager/ops/presets.py",
+    "mgis2x_manager/settings.py",
+    "mgis2x_manager/ui/export_dialog.py",
+    "mgis2x_manager/ui/mymaps_dialog.py",
+    "mgis2x_manager/ui/preset_bar.py",
+    "mgis2x_manager/ui/project_view.py",
+    "tests/test_presets.py",
+    "tests/test_ui.py",
+    ".patchpilot/changes/export-presets-v1.json"
+  ]
+}

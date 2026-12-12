@@ -189,3 +189,32 @@ Project orientation: see `docs/status.md`.
 First item of milestone M5 in docs/SPEC_v0.2.md. New ops/report.py (collect -> plain data, render_markdown, render_html with escaping and no scripts, run_report as a job; attention items are also reported as job warnings so they show under 'Check' in the result dialog), ui/report_dialog.py (format, folder, extents), project view button and settings key 'report' (last choices, app-wide). Extents load every exportable layer's features, so the job shows per-layer progress and can be cancelled. Verified: 82 passed locally; 112 passed on Windows CI.
 
 ---
+## 2026-12-12 00:20 — export-presets-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Named presets in the Export and My Maps dialogs: save the whole setup under a name and load it again in any project.
+
+**Why:** Both export dialogs now have a preset row. The whole setup of a dialog (formats, folders, coordinate system, My Maps mode, file-name template and so on) can be saved under a name such as "My Maps per field" and filled back in with one choice, in any project. Presets can be overwritten and deleted from the same row.
+
+**Files:**
+- `.patchpilot/changes/export-presets-v1.json`  `new` → `c168811e0d056cb4`
+- `README.md`  `67f51c8b07d31a1d` → `2a47ad9e03419dad`
+- `docs/architecture.md`  `8b55d84911d16760` → `bb4cd3584c9595de`
+- `mgis2x_manager/ops/presets.py`  `new` → `1f5370a6c52188b7`
+- `mgis2x_manager/settings.py`  `cac62ab46ec9cf95` → `6e71177e2b261214`
+- `mgis2x_manager/ui/export_dialog.py`  `7c6395777ce17d9e` → `7dad262e6e330724`
+- `mgis2x_manager/ui/mymaps_dialog.py`  `02b6eb43a9d3cbb4` → `2a42d55fd2ea8165`
+- `mgis2x_manager/ui/preset_bar.py`  `new` → `601ee1cf609878ac`
+- `mgis2x_manager/ui/project_view.py`  `6d1e7734e6815784` → `fb42e39c99361b73`
+- `tests/test_presets.py`  `new` → `367174f40b6e2249`
+- `tests/test_ui.py`  `34147a1ae33ed645` → `94c1a2ddc5ee9ee9`
+- `pyproject.toml`  `0.7.0+b1` → `0.8.0+b1`
+
+**Tests:** 84/84 tests · 84 passed, 6 skipped
+
+**Notes:**
+
+Second item of milestone M5 in docs/SPEC_v0.2.md. New ops/presets.py (settings['presets'][kind][name], kinds 'export' and 'mymaps', only known keys stored and returned, tolerant of damaged settings) and ui/preset_bar.py (dropdown loads, save-as field and button, delete, status line). ExportDialog and MyMapsDialog gained apply(d) to load a setup into their fields (a plot-name attribute missing from the current selection falls back to the MiniGIS label) and an optional presets=(settings, persist) argument; the project view passes it. Verified: 84 passed locally; 117 passed on Windows CI.
+
+---
