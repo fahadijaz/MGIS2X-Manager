@@ -1,0 +1,274 @@
+"""Command line: the browser's filters and the exports, without the window.
+
+``mgis2x-manager`` with no arguments starts the app; with a command it runs
+here and never imports Flet::
+
+    mgis2x-manager layers  --project P [filters] [--json]
+    mgis2x-manager export  --project P --geojson DIR [--shp DIR] [filters] [--dry-run]
+    mgis2x-manager mymaps  --project P --out DIR [--mode plots|outlines] [filters] [--dry-run]
+    mgis2x-manager report  --project P --out DIR [--format html|md]
+
+Filters: --name "vollebekk -old" --type polygon --group vollebekk_2026
+--min-objects N --max-objects N --with-attrs/--without-attrs --set NAME
+(a selection set saved in the app). --preset NAME loads a dialog preset;
+flags given on the command line win over it.
+
+Exit codes: 0 ok, 1 something failed or nothing matched, 2 bad arguments or
+the project could not be opened, 130 interrupted.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+
+from .jobs import JobRunner
+from .ops.export_job import ExportOptions, plan_summary as export_summary, run_export
+from .ops.filter import TYPE_CHOICES, LayerFilter, apply_filter, layer_type_key
+from .ops.groups import GroupRules, assign_groups
+from .ops.mymaps_job import MyMapsOptions, plan_summary as mymaps_summary, run_mymaps
+from .ops.presets import get_preset
+from .ops.report import FORMATS as REPORT_FORMATS, ReportOptions, run_report
+from .settings import get_project_state, load_settings
+
+USAGE_ERROR, FAILED, OK, INTERRUPTED = 2, 1, 0, 130
+
+
+class CliError(Exception):
+    """Bad arguments or unusable input: printed, exit code 2."""
+
+
+def _add_common(p):
+    p.add_argument('--project', required=True, help='the .mgis2x file (opened read-only)')
+    p.add_argument('--dll-dir', help='MiniGIS DLL folder (default: the one saved in the app)')
+    f = p.add_argument_group('filters (as in the layer browser)')
+    f.add_argument('--name', default='', help='words that must all appear; -word excludes')
+    f.add_argument('--type', action='append', choices=TYPE_CHOICES, default=[], help='repeatable')
+    f.add_argument('--group', action='append', default=[], help='field group key; repeatable')
+    f.add_argument('--min-objects', type=int)
+    f.add_argument('--max-objects', type=int)
+    a = f.add_mutually_exclusive_group()
+    a.add_argument('--with-attrs', dest='has_attrs', action='store_const', const=True)
+    a.add_argument('--without-attrs', dest='has_attrs', action='store_const', const=False)
+    f.add_argument('--set', dest='selection_set', help='a selection set saved in the app for this project')
+    p.add_argument('-v', '--verbose', action='store_true', help='print the full log')
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog='mgis2x-manager', description='MiniGIS V2 project tools. '
+                                 'Run without a command to start the app.')
+    sub = ap.add_subparsers(dest='command', required=True)
+
+    p = sub.add_parser('layers', help='list layers')
+    _add_common(p)
+    p.add_argument('--json', action='store_true', help='machine-readable output')
+
+    p = sub.add_parser('export', help='Shapefile / GeoJSON, one file per layer')
+    _add_common(p)
+    p.add_argument('--preset', help='an Export preset saved in the app')
+    p.add_argument('--geojson', metavar='DIR')
+    p.add_argument('--shp', metavar='DIR')
+    p.add_argument('--src-epsg', type=int)
+    p.add_argument('--dst-epsg', type=int)
+    p.add_argument('--split', action='store_true', default=None, help='subfolder per geometry type')
+    p.add_argument('--dry-run', action='store_true', help='show what would be written, write nothing')
+
+    p = sub.add_parser('mymaps', help='KML for Google My Maps (polygon layers only)')
+    _add_common(p)
+    p.add_argument('--preset', help='a My Maps preset saved in the app')
+    p.add_argument('--out', metavar='DIR')
+    p.add_argument('--mode', choices=('plots', 'outlines'))
+    p.add_argument('--method', choices=('corners', 'hull'), help='outline shape')
+    p.add_argument('--template', help='file name template, e.g. {project}_{layer}_{date}_{time}')
+    p.add_argument('--name-from', help="plot names: label, layer_n or attr:<column>")
+    p.add_argument('--subfolder', action='store_true', default=None)
+    p.add_argument('--src-epsg', type=int)
+    p.add_argument('--decimals', type=int)
+    p.add_argument('--no-attrs', dest='include_attrs', action='store_false', default=None)
+    p.add_argument('--kmz', action='store_true', default=None)
+    p.add_argument('--dry-run', action='store_true')
+
+    p = sub.add_parser('report', help='project report (HTML or Markdown)')
+    _add_common(p)
+    p.add_argument('--out', metavar='DIR', required=True)
+    p.add_argument('--format', choices=tuple(REPORT_FORMATS), default='html')
+    p.add_argument('--no-extents', action='store_true')
+    return ap
+
+
+def _filter(args) -> LayerFilter:
+    return LayerFilter(text=args.name, types=frozenset(args.type), groups=frozenset(args.group),
+                       min_count=args.min_objects, max_count=args.max_objects, has_attrs=args.has_attrs)
+
+
+def select(session, args, settings) -> tuple:
+    """(groups, matching layers in layer order) for the command-line filters."""
+    state = get_project_state(settings, session.path)
+    groups = assign_groups(session.layers, GroupRules.from_settings(settings), state.get('group_overrides'))
+    layers = apply_filter(session.layers, _filter(args))
+    if args.selection_set:
+        names = state['selection_sets'].get(args.selection_set)
+        if names is None:
+            known = ', '.join(sorted(state['selection_sets'])) or 'none saved'
+            raise CliError(f'No selection set "{args.selection_set}" for this project ({known}).')
+        wanted = set(names)
+        layers = [l for l in layers if l.source_name in wanted]
+    return groups, layers
+
+
+def _preset(settings, kind, name):
+    if not name:
+        return {}
+    p = get_preset(settings, kind, name)
+    if p is None:
+        raise CliError(f'No {kind} preset "{name}".')
+    return p
+
+
+def _pick(cli_value, preset, key, default=None):
+    return cli_value if cli_value is not None else preset.get(key, default)
+
+
+def export_options(args, settings, map_epsg) -> ExportOptions:
+    p = _preset(settings, 'export', args.preset)
+    geo = args.geojson if args.geojson is not None else (p.get('geojson_dir') if p.get('geojson') else None)
+    shp = args.shp if args.shp is not None else (p.get('shp_dir') if p.get('shp') else None)
+    opts = ExportOptions(geojson_dir=geo or '', shp_dir=shp or '',
+                         src_epsg=_pick(args.src_epsg, p, 'src_epsg') or map_epsg,
+                         dst_epsg=_pick(args.dst_epsg, p, 'dst_epsg'),
+                         split_by_geom=bool(_pick(args.split, p, 'split', False)))
+    if isinstance(opts.dst_epsg, str):
+        opts.dst_epsg = int(opts.dst_epsg) if opts.dst_epsg else None
+    errs = opts.validate()
+    if errs:
+        raise CliError(errs[0] + ' Use --geojson DIR and/or --shp DIR.')
+    return opts
+
+
+def mymaps_options(args, settings, map_epsg) -> MyMapsOptions:
+    p = _preset(settings, 'mymaps', args.preset)
+    opts = MyMapsOptions(mode=_pick(args.mode, p, 'mode', 'plots'), out_dir=_pick(args.out, p, 'out_dir', '') or '',
+                         template=_pick(args.template, p, 'template', '') or '',
+                         subfolder=bool(_pick(args.subfolder, p, 'subfolder', False)),
+                         name_from=_pick(args.name_from, p, 'name_from', 'label') or 'label',
+                         method=_pick(args.method, p, 'method', 'corners'),
+                         src_epsg=_pick(args.src_epsg, p, 'src_epsg') or map_epsg,
+                         decimals=_pick(args.decimals, p, 'decimals', 7),
+                         include_attrs=bool(_pick(args.include_attrs, p, 'include_attrs', True)),
+                         kmz=bool(_pick(args.kmz, p, 'kmz', False)))
+    errs = opts.validate()
+    if errs:
+        raise CliError(errs[0] + (' Use --out DIR.' if not opts.out_dir else '')
+                       + (' Use --src-epsg.' if opts.src_epsg is None else ''))
+    return opts
+
+
+def _layer_row(l) -> dict:
+    return {'index': l.index, 'name': l.name, 'source_name': l.source_name, 'type': layer_type_key(l),
+            'objects': l.count, 'attribute_rows': l.db_rows, 'columns': [c.name for c in l.columns],
+            'group': l.group}
+
+
+def _print_table(layers, out):
+    rows = [(str(l.index), l.name, layer_type_key(l), str(l.count), str(len(l.columns)) if l.columns else '',
+             l.group or '') for l in layers]
+    head = ('#', 'Layer', 'Type', 'Objects', 'Attrs', 'Field group')
+    widths = [max(len(h), *(len(r[i]) for r in rows)) if rows else len(h) for i, h in enumerate(head)]
+    line = lambda r: '  '.join(c.ljust(w) for c, w in zip(r, widths)).rstrip()  # noqa: E731
+    print(line(head), file=out)
+    for r in rows:
+        print(line(r), file=out)
+
+
+def _print_result(res, out, err):
+    print(res.summary(), file=out)
+    for label, items in (('Failed', res.failed), ('Check', res.warnings), ('Skipped', res.skipped)):
+        for name, why in items:
+            print(f'  {label}: {name}: {why}', file=err if label == 'Failed' else out)
+
+
+def main(argv=None, loader=None, out=None, err=None) -> int:
+    """Run one command. ``loader(dll_dir, path, ctx) -> ProjectSession`` (tests pass a fake)."""
+    out = out or sys.stdout
+    err = err or sys.stderr
+    args = build_parser().parse_args(argv)
+    settings = load_settings()
+    log = (lambda m, e=False: print(m, file=err if e else out)) if args.verbose else None
+    runner = JobRunner(spawn=lambda fn: fn(), on_log=log)
+    try:
+        if loader is None:
+            from .vendor.clr import check_dll_dir
+            from .vendor.reader import load_session as loader
+            dll = args.dll_dir or settings.get('mgis_dll') or ''
+            ok, msg = check_dll_dir(dll)
+            if not ok:
+                raise CliError(f'MiniGIS DLL folder: {msg} Use --dll-dir or set it in the app.')
+        else:
+            dll = args.dll_dir or ''
+        if not os.path.isfile(args.project):
+            raise CliError(f'Project not found: {args.project}')
+        holder = {}
+        runner.start('Open project', lambda ctx: holder.setdefault('s', loader(dll, args.project, ctx)))
+        if runner.last_result.status != 'ok':
+            raise CliError(f'Could not open the project: {runner.last_result.error}')
+        session = holder['s']
+        groups, layers = select(session, args, settings)
+
+        if args.command == 'layers':
+            if args.json:
+                json.dump([_layer_row(l) for l in layers], out, ensure_ascii=False, indent=1)
+                print(file=out)
+            else:
+                _print_table(layers, out)
+                print(f'{len(layers)} of {len(session.layers)} layers', file=out)
+            return OK
+
+        if args.command == 'report':
+            opts = ReportOptions(out_dir=args.out, fmt=args.format, with_extents=not args.no_extents)
+            runner.start('Project report', lambda ctx: run_report(session, groups, opts, ctx))
+            _print_result(runner.last_result, out, err)
+            return OK if runner.last_result.status == 'ok' else FAILED
+
+        if not layers:
+            print('No layers match the filters.', file=err)
+            return FAILED
+        if args.command == 'export':
+            opts = export_options(args, settings, session.map_epsg)
+            print(export_summary(layers, opts), file=out)
+            if args.dry_run:
+                for l in layers:
+                    print(f'  {l.name}', file=out)
+                return OK
+            runner.start('Export', lambda ctx: run_export(session, layers, opts, ctx))
+        else:
+            opts = mymaps_options(args, settings, session.map_epsg)
+            project = session.name or os.path.splitext(os.path.basename(session.path))[0]
+            print(mymaps_summary(layers, opts, project), file=out)
+            if args.dry_run:
+                for l in layers:
+                    print(f'  {l.name}' + ('' if l.geom_type == 'polygon' else '  (ignored: not a polygon layer)'),
+                          file=out)
+                return OK
+            runner.start('My Maps export', lambda ctx: run_mymaps(session, layers, opts, ctx))
+        res = runner.last_result
+        _print_result(res, out, err)
+        return OK if res.status == 'ok' and not res.failed else FAILED
+    except CliError as ex:
+        print(f'Error: {ex}', file=err)
+        return USAGE_ERROR
+    except KeyboardInterrupt:
+        print('Interrupted.', file=err)
+        return INTERRUPTED
+
+
+def entry() -> None:
+    """Console script: the app without arguments, a command otherwise."""
+    if len(sys.argv) > 1:
+        sys.exit(main(sys.argv[1:]))
+    from .app import run
+    run()
+
+
+if __name__ == '__main__':
+    entry()

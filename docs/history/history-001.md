@@ -218,3 +218,30 @@ Project orientation: see `docs/status.md`.
 Second item of milestone M5 in docs/SPEC_v0.2.md. New ops/presets.py (settings['presets'][kind][name], kinds 'export' and 'mymaps', only known keys stored and returned, tolerant of damaged settings) and ui/preset_bar.py (dropdown loads, save-as field and button, delete, status line). ExportDialog and MyMapsDialog gained apply(d) to load a setup into their fields (a plot-name attribute missing from the current selection falls back to the MiniGIS label) and an optional presets=(settings, persist) argument; the project view passes it. Verified: 84 passed locally; 117 passed on Windows CI.
 
 ---
+## 2026-12-12 00:24 — command-line-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Command line: list layers, export, export for My Maps and write the project report from a terminal, with the browser's filters, saved selection sets and presets.
+
+**Why:** The tool can now run from a terminal. With a command, mgis2x-manager lists layers or runs the Shapefile/GeoJSON export, the Google My Maps export or the project report without opening the window, using the same filters as the layer browser, selection sets and presets saved in the app, and a dry-run option that shows what would be written. Without a command it starts the app as before. The command line does not need the UI packages.
+
+**Files:**
+- `.patchpilot/changes/command-line-v1.json`  `new` → `adbd59b7cebd9f25`
+- `README.md`  `2a47ad9e03419dad` → `ba24aae6f6bd8fa3`
+- `docs/architecture.md`  `bb4cd3584c9595de` → `5522bb043eaa05b9`
+- `docs/development.md`  `be2ab40e750fe8da` → `881c41b018e619da`
+- `mgis2x_manager/__main__.py`  `28a26c00b43de118` → `61ea471365557ce5`
+- `mgis2x_manager/cli.py`  `new` → `45c6500e6da76849`
+- `mgis2x_manager/ui/project_view.py`  `fb42e39c99361b73` → `3450cd08189eaca7`
+- `mgis2x_manager/vendor/reader.py`  `c70f966ef4b6ef6e` → `b150e651336472c9`
+- `tests/test_cli.py`  `new` → `c2c7c613f8044e15`
+- `pyproject.toml`  `0.8.0+b1` → `0.9.0+b1`
+
+**Tests:** 92/92 tests · 92 passed, 6 skipped
+
+**Notes:**
+
+Third item of milestone M5 in docs/SPEC_v0.2.md. New mgis2x_manager/cli.py: argparse subcommands layers/export/mymaps/report, common filters (--name, --type, --group, --min/--max-objects, --with/--without-attrs, --set), --preset for export and mymaps with command-line values winning, --dry-run, layers --json, -v for the full log, exit codes 0/1/2/130. Jobs run synchronously through JobRunner. The console script now points at cli.entry, which starts the app only when there are no arguments; __main__ does the same. The project loader moved from ui/project_view.py to vendor/reader.load_session so the command line never imports Flet (test_cli_does_not_import_flet checks it in a subprocess). Verified: 92 passed locally; 125 passed on Windows CI.
+
+---

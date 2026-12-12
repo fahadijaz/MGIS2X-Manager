@@ -39,6 +39,7 @@ Real-data checks (vendor DLLs, real projects, MiniGIS, Google My Maps) are done 
 - UI tests (`tests/test_ui.py`) build the real Flet controls against a stub page with synchronous jobs and fake projects; they run where Flet is installed (Windows CI). Views take a `loader` and a `runner` so tests never need .NET.
 - Theme colours are fixed when controls are built, so a theme or settings change calls `ProjectView._rebuild()`, which builds the controls again and refills them; project, selection, sort and log are kept. New state that must survive a theme change belongs on the view object, not in a control.
 - Flet events carry no modifier keys for clicks, so shift-click range selection is not possible; the browser has a **Select range** button instead.
+- `cli.py` must never import Flet (a test checks this), so the command line works on machines without the UI packages. Put anything both the app and the command line need in the backends, not in `ui/`.
 - Flet is pinned to 1.0.3 because its API changes between releases.
 - Extend `tests/fakes.py` rather than mocking .NET objects ad hoc.
 - Every change is recorded and committed with `python .patchpilot/kit/patchpilot_record.py`; see `.patchpilot/AGENT_WORKFLOW.md`. The version in `pyproject.toml`, `CHANGELOG.md`, `docs/history/` and `docs/decisions/` are written by that tool, never by hand. The app reads its version from package metadata.

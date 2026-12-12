@@ -1,0 +1,30 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "command-line-v1",
+  "author": "Claude Opus 5.5",
+  "description": "Command line: list layers, export, export for My Maps and write the project report from a terminal, with the browser's filters, saved selection sets and presets.",
+  "commit": {
+    "message": "The tool can now run from a terminal. With a command, mgis2x-manager lists layers or runs the Shapefile/GeoJSON export, the Google My Maps export or the project report without opening the window, using the same filters as the layer browser, selection sets and presets saved in the app, and a dry-run option that shows what would be written. Without a command it starts the app as before. The command line does not need the UI packages."
+  },
+  "devlog_note": "Third item of milestone M5 in docs/SPEC_v0.2.md. New mgis2x_manager/cli.py: argparse subcommands layers/export/mymaps/report, common filters (--name, --type, --group, --min/--max-objects, --with/--without-attrs, --set), --preset for export and mymaps with command-line values winning, --dry-run, layers --json, -v for the full log, exit codes 0/1/2/130. Jobs run synchronously through JobRunner. The console script now points at cli.entry, which starts the app only when there are no arguments; __main__ does the same. The project loader moved from ui/project_view.py to vendor/reader.load_session so the command line never imports Flet (test_cli_does_not_import_flet checks it in a subprocess). Verified: 92 passed locally; 125 passed on Windows CI.",
+  "bootstrap_sections": {
+    "Project state": "v0.1 and milestones M1-M4 of docs/SPEC_v0.2.md are on main, plus three M5 items (project report, export presets, command line). Remaining M5 items, in order: merged exports, GPX and GeoPackage, CSV-WKT for My Maps. Then M6 offline rename. M7-M8 (writing .mgis2x) wait for the operator's inspection reports. Open: field-group rules are defaults until real layer names arrive; M2-M5 have not yet been tried by the operator on real projects. The record kit in this repository is older than the one in the operator's AgentStartup guidelines (no --preview, --test-cmd or --learnings); the operator decides whether to update it."
+  },
+  "tests_author": {
+    "summary": "92 passed, 6 skipped",
+    "skipped_reason": "Flet and pyproj are not installed in the Linux workspace; Windows CI ran the full suite: 125 passed"
+  },
+  "created": "2026-12-12T00:24:51Z",
+  "files": [
+    "README.md",
+    "docs/architecture.md",
+    "docs/development.md",
+    "mgis2x_manager/__main__.py",
+    "mgis2x_manager/cli.py",
+    "mgis2x_manager/ui/project_view.py",
+    "mgis2x_manager/vendor/reader.py",
+    "tests/test_cli.py",
+    ".patchpilot/changes/command-line-v1.json"
+  ]
+}

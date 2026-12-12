@@ -60,6 +60,25 @@ Each feature carries the layer's attribute-table row plus a `_label` field with 
 
 Settings are saved to `%APPDATA%\MGIS2X-Manager\settings.json`. Set `MGIS2X_SETTINGS` to use another file.
 
+## Command line
+
+The same filters and exports run without the window, for scripts and batch jobs. `mgis2x-manager` with no arguments starts the app; with a command it runs in the terminal:
+
+```bat
+mgis2x-manager layers --project D:\p\season.mgis2x --type polygon
+mgis2x-manager export --project D:\p\season.mgis2x --group vollebekk_2026 --geojson C:\MGIS\out
+mgis2x-manager mymaps --project D:\p\season.mgis2x --name vollebekk --mode outlines --out C:\MGIS\kml
+mgis2x-manager report --project D:\p\season.mgis2x --out C:\MGIS\reports --format md
+```
+
+- **Filters** (all commands): `--name "vollebekk -old"`, `--type polygon|polyline|point|label`, `--group KEY`, `--min-objects N`, `--max-objects N`, `--with-attrs` / `--without-attrs`, and `--set NAME` for a selection set saved in the app.
+- `--preset NAME` (export, mymaps) loads a preset saved in the app; options given on the command line win over it.
+- `--dry-run` (export, mymaps) prints what would be written and writes nothing. `layers --json` gives machine-readable output.
+- The DLL folder and field-group rules come from the app's settings; `--dll-dir` overrides the folder.
+- Exit codes: 0 done, 1 a layer failed or nothing matched, 2 bad arguments or the project could not be opened.
+
+Run `mgis2x-manager <command> --help` for every option.
+
 ## Differences from FlightHub
 
 | | FlightHub | MGIS2X Manager |
@@ -91,6 +110,7 @@ Layout:
 - `mgis2x_manager/formats/`: SHP and GeoJSON writers, CRS helpers.
 - `mgis2x_manager/ops/`: naming, filters, field groups, selection, export job, preview sketch, semantic diff.
 - `mgis2x_manager/jobs.py`: background job runner (progress, cancel, summary).
+- `mgis2x_manager/cli.py`: command line (and the entry point that starts the app when there are no arguments).
 - `mgis2x_manager/export.py`: v0.1 API kept as a thin facade over the modules above (used by tests only).
 - `mgis2x_manager/ui/`: Flet UI (start screen, project view, layer table, filters, preview, export and My Maps dialogs, settings); `app.py` entry point; `settings.py` settings and per-project state.
 - `tools/`: operator tools (below).

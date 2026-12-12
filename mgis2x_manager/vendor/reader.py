@@ -471,3 +471,27 @@ def open_project(mgis_file: str, dll_dir: str,
     load_all_dlls(dll_dir, log)
     proj = load_project(mgis_file, log)
     return read_session(proj, path=mgis_file)
+
+
+_LOADED_DLL_DIRS = set()
+
+
+def load_session(dll_dir: str, path: str, ctx) -> ProjectSession:
+    """Open a project as a job step: DLLs once per folder, deserialise, read layers.
+
+    ``ctx`` is a :class:`mgis2x_manager.jobs.JobContext` (progress, log, cancel).
+    """
+    import os
+    from .clr import load_all_dlls
+    key = os.path.normcase(os.path.abspath(dll_dir))
+    if key not in _LOADED_DLL_DIRS:
+        ctx.progress(0.02, 'Loading MiniGIS DLLs')
+        load_all_dlls(dll_dir, ctx.log)
+        _LOADED_DLL_DIRS.add(key)
+    ctx.progress(0.05, 'Reading project file')
+    proj = load_project(path, ctx.log)
+    session = read_session(proj, path=path, should_stop=lambda: ctx.cancelled,
+                           on_progress=lambda d, t: ctx.progress(0.05 + 0.95 * d / max(t, 1),
+                                                                 f'Reading layer {d} of {t}'))
+    ctx.check_cancel()
+    return session

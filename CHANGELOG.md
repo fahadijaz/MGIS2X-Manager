@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.0+b1] - 2026-12-12
+
+- Command line: list layers, export, export for My Maps and write the project report from a terminal, with the browser's filters, saved selection sets and presets.
+  (`command-line-v1`, minor, from 0.8.0+b1)
+
 ## [0.8.0+b1] - 2026-12-12
 
 - Named presets in the Export and My Maps dialogs: save the whole setup under a name and load it again in any project.
