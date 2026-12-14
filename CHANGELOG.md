@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.19.0+b1] - 2026-12-14
+
+- Write a trial from the field planner into a new copy of a MiniGIS project
+  (`add-trial-to-project-v1`, minor, from 0.18.2+b1)
+
 ## [0.18.2+b1] - 2026-12-14
 
 - Fix a placement test that failed in the Windows test run.

@@ -7,6 +7,8 @@ here and never imports Flet::
     mgis2x-manager export  --project P --geojson DIR [--shp DIR] [filters] [--dry-run]
     mgis2x-manager mymaps  --project P --out DIR [--mode plots|outlines] [filters] [--dry-run]
     mgis2x-manager report  --project P --out DIR [--format html|md]
+    mgis2x-manager add-trial --project P --trial T.trial.json [--out NEW.mgis2x]
+                           (a trial from the field planner into a NEW copy of the project)
     mgis2x-manager doctor  (checks that this PC can read MiniGIS projects)
     mgis2x-manager check-reader --project P  (compares the built-in reader with the MiniGIS DLLs)
 
@@ -103,6 +105,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--out', metavar='DIR', required=True)
     p.add_argument('--format', choices=tuple(REPORT_FORMATS), default='html')
     p.add_argument('--no-extents', action='store_true')
+
+    p = sub.add_parser('add-trial', help='save a copy of a project with a trial from the field planner added')
+    p.add_argument('--project', required=True, help='the .mgis2x file (only read)')
+    p.add_argument('--trial', required=True, help='the trial file saved by the planner ("Trial file for MiniGIS")')
+    p.add_argument('--out', default='', help='the new .mgis2x file (default: "<project> with <trial>.mgis2x" beside the project)')
 
     sub.add_parser('doctor', help='check that this PC can read MiniGIS projects')
 
@@ -289,6 +296,22 @@ def main(argv=None, loader=None, out=None, err=None) -> int:
     settings = load_settings()
     if args.command == 'doctor':
         return doctor(settings, out)
+    if args.command == 'add-trial':
+        from .ops.trial_file import TrialFileError, add_trial_to_project
+        for what, path in (('Project', args.project), ('Trial file', args.trial)):
+            if not os.path.isfile(path):
+                print(f'Error: {what} not found: {path}', file=err)
+                return USAGE_ERROR
+        try:
+            done = add_trial_to_project(args.project, args.trial, args.out)
+        except TrialFileError as ex:
+            print(f'Error: {ex}', file=err)
+            return FAILED
+        print(f'Saved {done["path"]}', file=out)
+        print(f'Added "{done["name"]}": {done["plots"]} plots, {done["lines"]} lines, as {" and ".join(done["layers"])}.', file=out)
+        for n in done['notes']:
+            print(f'Check: {n}', file=out)
+        return OK
     if args.command == 'check-reader':
         try:
             return check_reader(args, settings, out, err)

@@ -1,0 +1,33 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "add-trial-to-project-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Write a trial from the field planner into a new copy of a MiniGIS project",
+  "commit": {
+    "message": "New button \"Add a trial…\" (and command add-trial): a trial made in the field planner, saved there as \"Trial file for MiniGIS\", is put into a new copy of the open project as a plot layer and a line layer in a folder of its own. The open project is never changed, and the new file is read back and compared before it is kept. Not yet tried: opening such a file in MiniGIS."
+  },
+  "devlog_note": "First code that writes .mgis2x. formats/mgis2x_write.py copies the source byte for byte and inserts two layers, the experiment name (map field 6) and a folder entry (project field 20) where MiniGIS's AddExperiment puts them (index 3 when the first folder is the special one, else 0). Column type names and the decimal sign are copied from the project's own tables because MiniGIS writes and reads decimals with the PC's culture; with no decimal to copy, non-whole floats are left empty. Coordinate system fields 32/33 are copied from an existing layer. ExperimentPattern (38) is not written. Whether MiniGIS opens the result is unverified (Q4).",
+  "decision": {
+    "title": "Writing .mgis2x only adds and only to a new file",
+    "body": "The writer never re-encodes existing content: it splices new fields into a byte copy, saves under a temporary name, reads the result back with the built-in reader and compares every old layer before renaming. The target must not exist and must not be the source."
+  },
+  "files": [
+    "mgis2x_manager/formats/mgis2x_write.py",
+    "mgis2x_manager/ops/trial_file.py",
+    "mgis2x_manager/cli.py",
+    "mgis2x_manager/ui/project_view.py",
+    "tests/test_trial_file.py",
+    "tests/test_ui.py",
+    "README.md",
+    "docs/architecture.md",
+    "docs/status.md",
+    ".patchpilot/changes/add-trial-to-project-v1.json"
+  ],
+  "created": "2026-12-14T15:34:27Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "216 passed in 1.41s"
+  }
+}

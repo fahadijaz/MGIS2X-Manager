@@ -599,3 +599,31 @@ Project orientation: see `docs/status.md`.
 tests/test_experiment_place.py compared a list of coordinate pairs with pytest.approx in one go, which the pytest version in the Windows run refuses (nested data). It now compares pair by pair. The three commits before this one show a failed run for this reason only.
 
 ---
+## 2026-12-14 15:34 — add-trial-to-project-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Write a trial from the field planner into a new copy of a MiniGIS project
+
+**Why:** New button "Add a trial…" (and command add-trial): a trial made in the field planner, saved there as "Trial file for MiniGIS", is put into a new copy of the open project as a plot layer and a line layer in a folder of its own. The open project is never changed, and the new file is read back and compared before it is kept. Not yet tried: opening such a file in MiniGIS.
+
+**Files:**
+- `.patchpilot/changes/add-trial-to-project-v1.json`  `new` → `050b219b2e350087`
+- `mgis2x_manager/formats/mgis2x_write.py`  `new` → `2ac16f83f646f67f`
+- `mgis2x_manager/ops/trial_file.py`  `new` → `8b1d9cb8b16e7cb2`
+- `mgis2x_manager/cli.py`  `73e373d933c87095` → `f599eb4e2f0049e6`
+- `mgis2x_manager/ui/project_view.py`  `ddd66c6ed448c8c0` → `4e60acb0fa5c77a2`
+- `tests/test_trial_file.py`  `new` → `8150f79a331462ed`
+- `tests/test_ui.py`  `bf5cad02fcaf944e` → `dc31e8086cb280e4`
+- `README.md`  `4953141be4ff2c89` → `d72cf4c295020444`
+- `docs/architecture.md`  `a30506cc594de50e` → `b69669c70b7997b1`
+- `docs/status.md`  `57c83535c23bf553` → `6f9ec206982fa271`
+- `pyproject.toml`  `0.18.2+b1` → `0.19.0+b1`
+
+**Tests:** 216/216 tests · 216 passed in 1.41s
+
+**Notes:**
+
+First code that writes .mgis2x. formats/mgis2x_write.py copies the source byte for byte and inserts two layers, the experiment name (map field 6) and a folder entry (project field 20) where MiniGIS's AddExperiment puts them (index 3 when the first folder is the special one, else 0). Column type names and the decimal sign are copied from the project's own tables because MiniGIS writes and reads decimals with the PC's culture; with no decimal to copy, non-whole floats are left empty. Coordinate system fields 32/33 are copied from an existing layer. ExperimentPattern (38) is not written. Whether MiniGIS opens the result is unverified (Q4).
+
+---

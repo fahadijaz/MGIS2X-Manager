@@ -56,3 +56,11 @@ MiniGIS uses a modal tabbed dialog with a basic/advanced switch and separate pat
 
 ---
 
+## D8 — Writing .mgis2x only adds and only to a new file
+
+*2026-12-14*
+
+The writer never re-encodes existing content: it splices new fields into a byte copy, saves under a temporary name, reads the result back with the built-in reader and compares every old layer before renaming. The target must not exist and must not be the source.
+
+---
+

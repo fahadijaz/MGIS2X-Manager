@@ -109,6 +109,7 @@ class ProjectView:
         self.btn_export.disabled = busy or not self._export_targets()
         self.btn_mymaps.disabled = busy or not self._polygon_targets()
         self.btn_report.disabled = busy
+        self.btn_trial.disabled = busy
         self.btn_cancel.visible = busy
         self.pb.visible = busy
         self.builder._refresh_export(update=False)
@@ -148,11 +149,15 @@ class ProjectView:
         self.btn_report = ft.Button('Project report…', icon=ft.Icons.SUMMARIZE_OUTLINED,
                                     on_click=lambda e: self.open_report(),
                                     tooltip='Write a summary of every layer and field group to a file')
+        self.btn_trial = ft.Button('Add a trial…', icon=ft.Icons.ADD_BOX_OUTLINED,
+                                   on_click=self._pick_and_add_trial,
+                                   tooltip='Put a trial from the field planner into a new copy of this project')
         later = 'Coming in a later version'
         self.actions_row = ft.Row([
             self.btn_export,
             self.btn_mymaps,
             self.btn_report,
+            self.btn_trial,
             ft.Button('Rename layers…', icon=ft.Icons.DRIVE_FILE_RENAME_OUTLINE, disabled=True, tooltip=later),
             ft.Button('Rebuild project…', icon=ft.Icons.BUILD_OUTLINED, disabled=True, tooltip=later),
             ft.VerticalDivider(width=12),
@@ -592,6 +597,34 @@ class ProjectView:
         session, groups = self.session, self.groups
         self._set_busy(True)
         self.runner.start('Project report', lambda ctx: run_report(session, groups, opts, ctx))
+
+    async def _pick_and_add_trial(self, e=None):
+        if self.session is None or self.runner.busy:
+            return
+        p = await pick_file(('json',))
+        if p:
+            self.add_trial(p)
+
+    def add_trial(self, trial_path: str):
+        """Save a copy of the open project with a trial from the field planner added."""
+        if self.session is None or self.runner.busy:
+            return
+        project = self.session.path
+        self._last_folders = [('Open folder', os.path.dirname(os.path.abspath(project)))]
+        self._last_note = ('The project that is open was not changed. The trial is in a new file beside it; '
+                           'open that file in MiniGIS to check it.')
+        self._set_busy(True)
+
+        def work(ctx):
+            from ..ops.trial_file import TrialFileError, add_trial_to_project
+            try:
+                done = add_trial_to_project(project, trial_path, '', ctx)
+            except TrialFileError as ex:
+                ctx.fail(os.path.basename(trial_path), str(ex))
+                return
+            ctx.done(done['name'], f'{done["plots"]} plots and {done["lines"]} lines, saved as {done["path"]}')
+
+        self.runner.start('Add a trial', work)
 
     # ------------------------------------------------------------------
     # job end

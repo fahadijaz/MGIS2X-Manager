@@ -702,3 +702,27 @@ def test_drawing_has_its_own_colours_and_a_key(view, builder):
     assert set(spray['fills']) <= paints and spray['guide'] in paints
     view.page.theme_mode = ft.ThemeMode.DARK
     assert palette(view.t)['fills'] != light['fills']
+
+
+# --- a trial from the field planner into a copy of the project ----------------------
+
+def test_add_a_trial_saves_a_new_project_beside_the_open_one(view, tmp_path):
+    import json
+    from mgis_builder import build
+    from test_trial_file import FIELD, trial
+    from mgis2x_manager.formats.mgis2x_native import read_native
+    src = tmp_path / 'season.mgis2x'
+    src.write_bytes(build([FIELD]))
+    tr = tmp_path / 'oats.trial.json'
+    tr.write_text(json.dumps(trial()), encoding='utf-8')
+    assert not view.btn_trial.disabled
+    view.add_trial(str(tr))
+    r = view.runner.last_result
+    assert r.status == 'ok' and not r.failed and r.done[0][0] == 'Oats 2027'
+    new = tmp_path / 'season with Oats 2027.mgis2x'
+    assert [l.source_name for l in read_native(new.read_bytes()).layers] == ['Oats 2027.shp', 'Oats 2027_AB.shp', 'Old field.shp']
+    assert src.read_bytes() == build([FIELD])
+    bad = tmp_path / 'x.json'
+    bad.write_text('{}')
+    view.add_trial(str(bad))
+    assert view.runner.last_result.failed and 'not a trial file' in view.runner.last_result.failed[0][1]

@@ -74,7 +74,8 @@ or `python -m mgis2x_manager`.
    - *Drawing* (middle): redrawn on every change, with plot count, grid size and plot area. Problems are explained under the drawing.
    - *Settings* (right): rows and columns; plot width and length, the way between rows and the path between columns, each as one number or as a repeating sequence (`8 4` alternates 8 m and 4 m, `3x1.5 6` is three of 1.5 m then one of 6 m); a machine (working width and sections) for the guidance lines; maintenance lines; and for a spray experiment the run-in, run-out and lane distance.
    - *Plot data*: paste a block of cells from a spreadsheet (one plot name per cell, an empty cell means no plot) or load a seeder file (Schlingmann, Haldrup, piaf, WINTERSTEIGER layouts).
-   - *Place and export*: the easting and northing of one corner, an angle and the EPSG, then GeoJSON and/or Shapefile: `<name>` (plots), `<name>_AB` (lines) and, for spray experiments, `<name>_AB_points`. Nothing is written into a `.mgis2x` project yet.
+   - *Place and export*: the easting and northing of one corner, an angle and the EPSG, then GeoJSON and/or Shapefile: `<name>` (plots), `<name>_AB` (lines) and, for spray experiments, `<name>_AB_points`. Nothing here is written into a `.mgis2x` project.
+9. **Add a trial…** puts a trial made in the field planner into the project. In the planner, export the trial as *Trial file for MiniGIS* (a `.trial.json` file), then pick that file here. The open project is not changed: a new file `<project> with <trial>.mgis2x` is saved beside it, with the trial as a plot layer and a line layer in a folder of its own, placed where MiniGIS puts a new experiment. Before the file is kept it is read back and compared: every layer that was there must be unchanged. A trial in another coordinate system is moved into the project's. Not yet tried: opening such a file in MiniGIS. MiniGIS will show the trial as layers but cannot reopen it in its own wizard.
 
 Each feature carries the layer's attribute-table row plus a `_label` field with the MiniGIS label text. Filters, selection sets, field-group changes and export choices are remembered per project.
 
@@ -91,6 +92,7 @@ mgis2x-manager layers --project D:\p\season.mgis2x --type polygon
 mgis2x-manager export --project D:\p\season.mgis2x --group vollebekk_2026 --geojson C:\MGIS\out
 mgis2x-manager mymaps --project D:\p\season.mgis2x --name vollebekk --mode outlines --out C:\MGIS\kml
 mgis2x-manager report --project D:\p\season.mgis2x --out C:\MGIS\reports --format md
+mgis2x-manager add-trial --project D:\p\season.mgis2x --trial C:\MGIS\oats.trial.json
 ```
 
 - **Filters** (all commands): `--name "vollebekk -old"`, `--type polygon|polyline|point|label`, `--group KEY`, `--min-objects N`, `--max-objects N`, `--with-attrs` / `--without-attrs`, and `--set NAME` for a selection set saved in the app.
