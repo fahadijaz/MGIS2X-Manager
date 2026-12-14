@@ -683,3 +683,22 @@ def test_theme_change_keeps_the_design_in_progress(view, builder):
     assert view.builder is not builder and view.builder.control.visible
     assert view.builder.tf_rows.value == '3' and view.builder.tf_exp_name.value == 'Keep me'
     assert len(view.builder.experiment.parcels) == 15
+
+
+def test_drawing_has_its_own_colours_and_a_key(view, builder):
+    from mgis2x_manager.ui.experiment_builder import palette
+
+    def labels():
+        return [r.controls[1].value for r in builder.legend.content.controls]
+
+    assert labels() == ['Plots', 'Guidance lines', 'Placement corner']
+    builder.load_preset('Plots with maintenance lines')
+    assert 'Maintenance lines' in labels()
+    builder.load_preset('Spray trial 3 x 10 m')
+    assert 'Lane points' in labels()
+    light, spray = palette(view.t), palette(view.t, spray=True)
+    assert light['fills'] != spray['fills'] and light['guide'] != light['maintenance']
+    paints = {s.paint.color for s in builder.canvas_box.content.shapes}
+    assert set(spray['fills']) <= paints and spray['guide'] in paints
+    view.page.theme_mode = ft.ThemeMode.DARK
+    assert palette(view.t)['fills'] != light['fills']

@@ -1,0 +1,22 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "experiment-builder-colours-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Experiment builder: the drawing gets its own colours and a colour key.",
+  "commit": {
+    "message": "The experiment builder's drawing has new colours of its own instead of the MiniGIS ones: plots in two alternating green tones per row (blue for a spray experiment), guidance lines in indigo, maintenance lines dashed in amber, and a pink ring on the corner the experiment is placed by. A colour key under the drawing names what is shown. The colours follow the light and dark theme."
+  },
+  "devlog_note": "ui/experiment_builder.py: palette(theme, spray) and legend_row(); draw_experiment() no longer uses ops.experiment.COLOR_*. Those constants stay: they are the colours MiniGIS gives the layers and are meant for writing projects. Exported files carry no colours, so nothing outside the screen changes. Looked at in a browser build in light and dark theme.",
+  "files": [
+    "mgis2x_manager/ui/experiment_builder.py",
+    "tests/test_ui.py",
+    ".patchpilot/changes/experiment-builder-colours-v1.json"
+  ],
+  "created": "2026-12-14T13:19:39Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "209 passed in 1.16s"
+  }
+}

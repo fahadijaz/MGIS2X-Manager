@@ -28,8 +28,49 @@ CORNER_LABELS = {'bl': 'Bottom left (row 1, column 1)', 'br': 'Bottom right',
                  'tr': 'Top right', 'tl': 'Top left'}
 
 
-def _rgb(c, opacity=1.0):
-    return ft.Colors.with_opacity(opacity, '#%02x%02x%02x' % tuple(c))
+def palette(theme, spray=False) -> dict:
+    """Colours of the drawing, for the light or the dark theme.
+
+    These are the builder's own colours. The colours MiniGIS gives its layers
+    (``ops.experiment.COLOR_*``) are kept for writing projects, not for the screen.
+    """
+    dark = theme.dark
+    if spray:
+        fills = ('#1E4A6B', '#255B82') if dark else ('#CFE6FA', '#B4D7F5')
+        edge = '#5AA9E6' if dark else '#3B82C4'
+    else:
+        fills = ('#1F5546', '#276955') if dark else ('#CDEEDD', '#B2E3CB')
+        edge = '#4CC9A0' if dark else '#2E9D78'
+    return {'fills': fills, 'edge': edge,
+            'guide': '#A5B4FC' if dark else '#4F46E5',
+            'maintenance': '#FBBF24' if dark else '#D97706',
+            'anchor': '#F472B6' if dark else '#DB2777',
+            'background': '#10161D' if dark else '#F7F9FB'}
+
+
+def legend_row(theme, spray=False, maintenance=True, points=False):
+    """Colour key under the drawing."""
+    pal = palette(theme, spray)
+
+    def item(mark, label):
+        return ft.Row([mark, ft.Text(label, size=11, color=theme.muted())], spacing=5, tight=True)
+
+    def line(color):
+        return ft.Container(width=18, height=3, bgcolor=color, border_radius=2)
+
+    items = [item(ft.Container(width=14, height=14, bgcolor=pal['fills'][1], border_radius=3,
+                               border=ft.Border.all(1, pal['edge'])), 'Plots'),
+             item(line(pal['guide']), 'Guidance lines')]
+    if maintenance:
+        items.append(item(ft.Row([ft.Container(width=5, height=3, bgcolor=pal['maintenance'])
+                                  for _ in range(3)], spacing=2, tight=True),
+                          'Maintenance lines'))
+    if points:
+        items.append(item(ft.Container(width=8, height=8, bgcolor=pal['guide'], border_radius=4),
+                          'Lane points'))
+    items.append(item(ft.Container(width=12, height=12, border_radius=6,
+                                   border=ft.Border.all(2.5, pal['anchor'])), 'Placement corner'))
+    return ft.Row(items, spacing=16, wrap=True)
 
 
 def draw_experiment(exp, theme, width=CANVAS_W, height=CANVAS_H, pad=14, anchor=None):
@@ -54,29 +95,38 @@ def draw_experiment(exp, theme, width=CANVAS_W, height=CANVAS_H, pad=14, anchor=
             elems.append(cv.Path.Close())
         return cv.Path(elems, paint=paint)
 
-    fill = ft.Paint(color=_rgb(exp.parcel_color, 0.9), style=ft.PaintingStyle.FILL)
-    edge = ft.Paint(color=theme.muted(), stroke_width=0.6, style=ft.PaintingStyle.STROKE)
+    pal = palette(theme, spray=exp.parcel_role == ex.ROLE_IRRIGATION_EXPERIMENT)
+    fills = [ft.Paint(color=c, style=ft.PaintingStyle.FILL) for c in pal['fills']]
+    edge = ft.Paint(color=pal['edge'], stroke_width=1, style=ft.PaintingStyle.STROKE,
+                    stroke_join=ft.StrokeJoin.ROUND)
     shapes = []
     if len(exp.parcels) <= MAX_DRAWN_PLOTS:
-        for f in exp.parcels:
+        for f in exp.parcels:       # rows alternate between two tones
+            fill = fills[int(f.attrs.get('ROW', 1)) % 2]
             shapes.append(path(f.coords[:4], fill, close=True))
             shapes.append(path(f.coords[:4], edge, close=True))
     else:   # too many to draw one by one: the outline of the grid
         c = pl.corners(exp)
         ring = [c['bl'], c['br'], c['tr'], c['tl']]
-        shapes += [path(ring, fill, close=True), path(ring, edge, close=True)]
+        shapes += [path(ring, fills[0], close=True), path(ring, edge, close=True)]
+    guide = ft.Paint(color=pal['guide'], stroke_width=1.6, style=ft.PaintingStyle.STROKE,
+                     stroke_cap=ft.StrokeCap.ROUND)
+    maint = ft.Paint(color=pal['maintenance'], stroke_width=1.4, style=ft.PaintingStyle.STROKE,
+                     stroke_dash_pattern=[5, 4])
     for f, kind in zip(exp.lines, exp.line_types):
-        color = ex.COLOR_MAINTENANCE if kind.startswith('maintenance') else ex.COLOR_LINE
-        shapes.append(path(f.coords, ft.Paint(color=_rgb(color), stroke_width=1.4,
-                                              style=ft.PaintingStyle.STROKE)))
-    dot = ft.Paint(color=_rgb(ex.COLOR_LINE), style=ft.PaintingStyle.FILL)
+        shapes.append(path(f.coords, maint if kind.startswith('maintenance') else guide))
+    dot = ft.Paint(color=pal['guide'], style=ft.PaintingStyle.FILL)
+    halo = ft.Paint(color=pal['background'], style=ft.PaintingStyle.FILL)
     for f in exp.points:
         x, y = to_screen(f.coords[0])
-        shapes.append(cv.Circle(x, y, 2.5, paint=dot))
+        shapes += [cv.Circle(x, y, 4.5, paint=halo), cv.Circle(x, y, 3, paint=dot)]
     if anchor in pl.CORNERS:
         x, y = to_screen(pl.corners(exp)[anchor])
+        shapes.append(cv.Circle(x, y, 7, paint=halo))
         shapes.append(cv.Circle(x, y, 6, paint=ft.Paint(
-            color=theme.accent(), stroke_width=2.5, style=ft.PaintingStyle.STROKE)))
+            color=pal['anchor'], stroke_width=2.5, style=ft.PaintingStyle.STROKE)))
+        shapes.append(cv.Circle(x, y, 2, paint=ft.Paint(
+            color=pal['anchor'], style=ft.PaintingStyle.FILL)))
     return cv.Canvas(shapes=shapes, width=width, height=height)
 
 
@@ -149,13 +199,13 @@ class ExperimentBuilderView:
 
         # middle: drawing
         self.canvas_box = ft.Container(width=CANVAS_W, height=CANVAS_H, border_radius=10,
+                                       bgcolor=palette(t)['background'],
                                        border=ft.Border.all(1, t.border()))
         self.summary = ft.Text('', size=12, color=t.text(), selectable=True)
         self.message = ft.Text('', size=12, color=t.error())
         self.machine_note = ft.Text('', size=11, color=t.warn())
-        legend = hint('Plots are filled, guidance lines are dark blue, maintenance lines light '
-                      'blue. The ring marks the corner the experiment is placed by.', t)
-        middle = ft.Column([self.canvas_box, self.summary, legend, self.message,
+        self.legend = ft.Container(legend_row(t))
+        middle = ft.Column([self.canvas_box, self.legend, self.summary, self.message,
                             self.machine_note],
                            spacing=6, expand=True, scroll=ft.ScrollMode.AUTO)
 
@@ -599,6 +649,11 @@ class ExperimentBuilderView:
         if self.experiment is not None:
             self.canvas_box.content = draw_experiment(self.experiment, self.t, anchor=corner)
             self.summary.value = summary_text(self.experiment)
+            kinds = self.experiment.line_types
+            self.legend.content = legend_row(
+                self.t, spray=self.experiment.parcel_role == ex.ROLE_IRRIGATION_EXPERIMENT,
+                maintenance=any(k.startswith('maintenance') for k in kinds),
+                points=bool(self.experiment.points))
         self.message.value = self.problem
         self._refresh_export(update=False)
         self._update()

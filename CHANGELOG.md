@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.1+b1] - 2026-12-14
+
+- Experiment builder: the drawing gets its own colours and a colour key.
+  (`experiment-builder-colours-v1`, patch, from 0.18.0+b1)
+
 ## [0.18.0+b1] - 2026-12-14
 
 - Experiment builder screen: designs by category, live drawing, settings, plot data, placement and export.

@@ -558,3 +558,24 @@ Project orientation: see `docs/status.md`.
 New ui/experiment_builder.py (ExperimentBuilderView, draw_experiment, summary_text), wired into ui/project_view.py as a third view beside the start screen and the layer list (open_builder / close_builder; a theme rebuild keeps what was typed via restore()). There is no basic/advanced switch as in MiniGIS: advanced mode is set when a sequence or a path between columns is typed, which gives the same output for every starter design (tested). The drawing shows the grid outline only above 4000 plots. Placement by typed coordinates is a stand-in until the map view exists; align-to-line and pivot are in ops/experiment_place.py and not on the screen yet. Not on the screen yet either: managing saved value patterns, editing import layouts, MiniGIS's export tab. Looked at in a browser build of the app in light and dark theme; not tried in the Windows desktop window.
 
 ---
+## 2026-12-14 13:19 — experiment-builder-colours-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Experiment builder: the drawing gets its own colours and a colour key.
+
+**Why:** The experiment builder's drawing has new colours of its own instead of the MiniGIS ones: plots in two alternating green tones per row (blue for a spray experiment), guidance lines in indigo, maintenance lines dashed in amber, and a pink ring on the corner the experiment is placed by. A colour key under the drawing names what is shown. The colours follow the light and dark theme.
+
+**Files:**
+- `.patchpilot/changes/experiment-builder-colours-v1.json`  `new` → `7b99fd6fd810938e`
+- `mgis2x_manager/ui/experiment_builder.py`  `a9880acbf2f4dbc2` → `5038b9d9cde7bde5`
+- `tests/test_ui.py`  `9b716902020f7109` → `bf5cad02fcaf944e`
+- `pyproject.toml`  `0.18.0+b1` → `0.18.1+b1`
+
+**Tests:** 209/209 tests · 209 passed in 1.16s
+
+**Notes:**
+
+ui/experiment_builder.py: palette(theme, spray) and legend_row(); draw_experiment() no longer uses ops.experiment.COLOR_*. Those constants stay: they are the colours MiniGIS gives the layers and are meant for writing projects. Exported files carry no colours, so nothing outside the screen changes. Looked at in a browser build in light and dark theme.
+
+---
