@@ -534,3 +534,27 @@ Project orientation: see `docs/status.md`.
 New ops/experiment_export.py (ExperimentExportOptions, experiment_layers, planned_files, run_experiment_export as a job) reusing the existing GeoJSON and Shapefile writers; ops/experiment.py gained values_from_text() and values_to_text(). In size text a comma is always a decimal comma; values are separated by spaces or semicolons. Layer names follow MiniGIS (<name>.shp, <name>_AB.shp); MiniGIS keeps lane points inside the line layer, files cannot mix geometry types so they get their own layer. Without an EPSG the Shapefile has no .prj and the job warns.
 
 ---
+## 2026-12-14 13:06 — experiment-builder-screen-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Experiment builder screen: designs by category, live drawing, settings, plot data, placement and export.
+
+**Why:** New Experiment builder screen (button at the top). Pick a starter design or one of your own, change rows, columns, sizes, machine, maintenance lines or spray lane, and the drawing and the plot count follow at once. Sizes take one number or a repeating sequence such as "8 4". Designs can be saved under a name and category, and read from a MiniGIS pattern file. Plot names and data can be pasted from a spreadsheet or loaded from a seeder file. The experiment is placed by one corner, an angle and a coordinate system, and exported as GeoJSON or Shapefile.
+
+**Files:**
+- `.patchpilot/changes/experiment-builder-screen-v1.json`  `new` → `6eba3a89053e4129`
+- `mgis2x_manager/ui/experiment_builder.py`  `new` → `a9880acbf2f4dbc2`
+- `mgis2x_manager/ui/project_view.py`  `530f96333b1c5455` → `ddd66c6ed448c8c0`
+- `tests/test_ui.py`  `c5724893b16ffcb8` → `9b716902020f7109`
+- `docs/architecture.md`  `6c232040e71b4bc0` → `a30506cc594de50e`
+- `README.md`  `5710d34e7bd61a08` → `4953141be4ff2c89`
+- `pyproject.toml`  `0.17.0+b1` → `0.18.0+b1`
+
+**Tests:** 208/208 tests · 208 passed in 1.39s
+
+**Notes:**
+
+New ui/experiment_builder.py (ExperimentBuilderView, draw_experiment, summary_text), wired into ui/project_view.py as a third view beside the start screen and the layer list (open_builder / close_builder; a theme rebuild keeps what was typed via restore()). There is no basic/advanced switch as in MiniGIS: advanced mode is set when a sequence or a path between columns is typed, which gives the same output for every starter design (tested). The drawing shows the grid outline only above 4000 plots. Placement by typed coordinates is a stand-in until the map view exists; align-to-line and pivot are in ops/experiment_place.py and not on the screen yet. Not on the screen yet either: managing saved value patterns, editing import layouts, MiniGIS's export tab. Looked at in a browser build of the app in light and dark theme; not tried in the Windows desktop window.
+
+---

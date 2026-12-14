@@ -22,6 +22,7 @@ from ..ops.selection import Selection
 from ..settings import add_recent, get_project_state, remove_recent, set_project_state, uses_dlls
 from ..vendor.clr import check_dll_dir
 from .common import Theme, close_dialog, hint, open_folder, pick_file, show_snack
+from .experiment_builder import ExperimentBuilderView
 from .export_dialog import ExportDialog
 from .mymaps_dialog import HOW_TO, MyMapsDialog
 from .filter_panel import FilterPanel
@@ -110,6 +111,7 @@ class ProjectView:
         self.btn_report.disabled = busy
         self.btn_cancel.visible = busy
         self.pb.visible = busy
+        self.builder._refresh_export(update=False)
         self._update()
 
     # ------------------------------------------------------------------
@@ -127,6 +129,9 @@ class ProjectView:
                                       on_click=lambda e: self.close_project())
         self.btn_open = ft.Button('Open…', icon=ft.Icons.FOLDER_OPEN, on_click=self._pick_and_open,
                                   tooltip='Open a .mgis2x project, read-only (Ctrl+O)')
+        self.btn_builder = ft.Button('Experiment builder', icon=ft.Icons.GRID_ON,
+                                     on_click=lambda e: self.open_builder(),
+                                     tooltip='Design a plot or spray experiment and export it')
         btn_settings = ft.IconButton(ft.Icons.SETTINGS, tooltip='Settings', on_click=lambda e: self.open_settings())
         btn_help = ft.IconButton(ft.Icons.KEYBOARD, tooltip='Keyboard shortcuts (F1)',
                                  on_click=lambda e: self.open_help())
@@ -163,7 +168,7 @@ class ProjectView:
             border=ft.Border.only(bottom=ft.BorderSide(1, t.border())),
             content=ft.Column([
                 ft.Row([self.btn_home, ft.Column([self.title, self.subtitle], spacing=0, tight=True, expand=True),
-                        self.btn_open, btn_settings, btn_help, self.btn_theme],
+                        self.btn_builder, self.btn_open, btn_settings, btn_help, self.btn_theme],
                        vertical_alignment=ft.CrossAxisAlignment.CENTER),
                 self.actions_row,
             ], spacing=6))
@@ -207,7 +212,15 @@ class ProjectView:
         except Exception:
             pass
         self.body.visible = self.actions_row.visible = self.session is not None
-        self.root = ft.Column([header, self.home.control, self.body, self.log_box, footer], spacing=6, expand=True)
+        keep = getattr(self, 'builder', None)
+        self.builder = ExperimentBuilderView(
+            self.page, t, self.settings, self._persist_settings, lambda: self.runner,
+            on_close=self.close_builder,
+            map_epsg=lambda: self.session.map_epsg if self.session is not None else None)
+        if keep is not None:     # a rebuild (theme change) keeps the design being worked on
+            self.builder.restore(keep)
+        self.root = ft.Column([header, self.home.control, self.body, self.builder.control, self.log_box, footer],
+                              spacing=6, expand=True)
         return self.root
 
     # ------------------------------------------------------------------
@@ -282,6 +295,8 @@ class ProjectView:
         self.table.set_layers(session.layers)
         self.table.set_sort(self.sort_key, self.ascending)
         self.preview.hide()
+        self.builder.control.visible = False
+        self.btn_builder.disabled = False
         self.home.control.visible = False
         self.body.visible = self.actions_row.visible = self.btn_home.visible = True
         self.refresh(save=False)
@@ -293,6 +308,8 @@ class ProjectView:
         self.session = None
         self.sel = Selection()
         self.visible = []
+        self.builder.control.visible = False
+        self.btn_builder.disabled = False
         self.title.value = 'MGIS2X Manager'
         self.subtitle.value = 'No project open'
         self.body.visible = self.actions_row.visible = self.btn_home.visible = False
@@ -300,6 +317,26 @@ class ProjectView:
         self.home.refresh()
         self.home.control.visible = True
         self.sel_text.value = 'No layers selected'
+        self._update()
+
+    # ------------------------------------------------------------------
+    # experiment builder
+    # ------------------------------------------------------------------
+    def _show_builder(self, on):
+        has_project = self.session is not None
+        self.builder.control.visible = on
+        self.btn_builder.disabled = on
+        self.home.control.visible = not on and not has_project
+        self.body.visible = self.actions_row.visible = not on and has_project
+
+    def open_builder(self):
+        """Show the experiment builder in place of the start screen or the layer list."""
+        self._show_builder(True)
+        self.builder.project_changed()
+        self._update()
+
+    def close_builder(self):
+        self._show_builder(False)
         self._update()
 
     def _remove_recent(self, path):
@@ -328,6 +365,7 @@ class ProjectView:
     def _rebuild(self):
         """Build the controls again (theme colours are fixed when built); keeps project, selection and log."""
         old = self.root
+        in_builder = self.builder.control.visible
         logs, log_visible = list(self.log_view.controls), self.log_box.visible
         new = self.build()
         self.log_view.controls, self.log_box.visible = logs, log_visible
@@ -335,6 +373,8 @@ class ProjectView:
         self.root = old
         if self.session is not None:
             self._populate()
+        if in_builder:
+            self._show_builder(True)
         self._set_busy(self.runner.busy)
 
     # ------------------------------------------------------------------

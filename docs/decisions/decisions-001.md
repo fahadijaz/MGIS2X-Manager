@@ -48,3 +48,11 @@ The operator chose to build the replacement for MiniGIS's parcel experiment edit
 
 ---
 
+## D7 — Experiment builder is a full screen with live preview, not a dialog
+
+*2026-12-14*
+
+MiniGIS uses a modal tabbed dialog with a basic/advanced switch and separate pattern editors. One screen: designs left, drawing in the middle, settings right; every change rebuilds; sizes are typed as text sequences instead of a separate pattern editor; advanced mode is implied. Fewer clicks and no hidden state. MiniGIS's named value patterns are still stored and read from its files but have no editor on the screen.
+
+---
+

@@ -69,6 +69,13 @@ or `python -m mgis2x_manager`.
 
 7. **Project report…**: one HTML or Markdown file listing every layer (type, role, object and attribute counts, columns, field group, extent), the field groups, and what needs attention: empty or unsupported layers, layers whose object and attribute-row counts differ, and repeated layer names. The file name carries the project name and a timestamp.
 
+8. **Experiment builder** (button at the top, with or without a project open): design a plot or spray experiment and export it. It replaces MiniGIS's *Editor parcel experiment*.
+   - *Designs* (left): starter designs by category and your own saved designs. Click one to load it; *Save design* stores the current settings under a name and category; *From MiniGIS…* reads designs from a MiniGIS `experiment_patterns.xml`.
+   - *Drawing* (middle): redrawn on every change, with plot count, grid size and plot area. Problems are explained under the drawing.
+   - *Settings* (right): rows and columns; plot width and length, the way between rows and the path between columns, each as one number or as a repeating sequence (`8 4` alternates 8 m and 4 m, `3x1.5 6` is three of 1.5 m then one of 6 m); a machine (working width and sections) for the guidance lines; maintenance lines; and for a spray experiment the run-in, run-out and lane distance.
+   - *Plot data*: paste a block of cells from a spreadsheet (one plot name per cell, an empty cell means no plot) or load a seeder file (Schlingmann, Haldrup, piaf, WINTERSTEIGER layouts).
+   - *Place and export*: the easting and northing of one corner, an angle and the EPSG, then GeoJSON and/or Shapefile: `<name>` (plots), `<name>_AB` (lines) and, for spray experiments, `<name>_AB_points`. Nothing is written into a `.mgis2x` project yet.
+
 Each feature carries the layer's attribute-table row plus a `_label` field with the MiniGIS label text. Filters, selection sets, field-group changes and export choices are remembered per project.
 
 **Settings** (cog icon): the DLL folder (can be taken from a FlightHub settings file, which is only read), a default output folder for exports, the theme, and the field-group rules: the role words removed from layer names, or a regular expression with a group named `field`. **F1** lists the keyboard shortcuts. EPSG codes are picked from a list of common ones or typed and checked, with the system's name shown.

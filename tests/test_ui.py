@@ -530,3 +530,156 @@ def test_dialogs_from_view_show_presets(view):
     view.open_export()
     content = view.page.dialogs[-1].content.content.controls
     assert isinstance(content[0], ft.Row)  # preset row first
+
+
+# ---------------------------------------------------------------------------
+# experiment builder
+# ---------------------------------------------------------------------------
+from mgis2x_manager.ops import experiment as ex  # noqa: E402
+from mgis2x_manager.ops import experiment_presets as ex_presets  # noqa: E402
+
+
+@pytest.fixture
+def builder(view):
+    view.open_builder()
+    return view.builder
+
+
+def test_builder_replaces_the_layer_list_and_closes(view):
+    assert not view.builder.control.visible and view.body.visible
+    view.open_builder()
+    assert view.builder.control.visible and not view.body.visible and not view.actions_row.visible
+    assert view.builder.tf_epsg.value == '25832'          # from the open project
+    view.close_builder()
+    assert view.body.visible and view.actions_row.visible and not view.builder.control.visible
+    view.close_project()
+    view.open_builder()
+    assert not view.home.control.visible
+    view.close_builder()
+    assert view.home.control.visible and not view.body.visible
+
+
+def test_builder_starts_with_the_default_design(builder):
+    assert builder.problem == '' and len(builder.experiment.parcels) == 50
+    assert '50 plots' in builder.summary.value and '10 rows x 5 columns' in builder.summary.value
+    assert isinstance(builder.canvas_box.content, cv.Canvas)
+
+
+def test_every_starter_design_loads_unchanged(builder):
+    for preset in ex_presets.starter_presets():
+        assert builder.load_preset(preset.name)
+        direct = ex.build(preset.pattern)
+        assert builder.problem == '', preset.name
+        assert [f.coords for f in builder.experiment.parcels] == [f.coords for f in direct.parcels]
+        assert [f.coords for f in builder.experiment.lines] == [f.coords for f in direct.lines]
+        assert len(builder.experiment.points) == len(direct.points)
+
+
+def test_typing_rebuilds_and_bad_input_is_explained(builder):
+    builder.tf_rows.value, builder.tf_width.value = '3', '8 4'
+    builder._changed()
+    assert len(builder.experiment.parcels) == 15
+    assert builder.pattern.advanced_mode and builder.pattern.use_parcel_width_pattern
+    assert ex.grid_size(builder.experiment)[0] == 8 + 4 + 8 + 4 + 8
+    builder.tf_cols.value = 'many'
+    builder._changed()
+    assert builder.experiment is None and builder.message.value.startswith('Columns')
+    assert builder.btn_export.disabled
+    builder.tf_cols.value = '5'
+    builder._changed()
+    assert builder.experiment is not None and builder.message.value == ''
+
+
+def test_sections_follow_their_switches(builder):
+    assert not builder.spray_section.visible and not builder.machine_box.visible
+    builder.seg_kind.selected = ['spray']
+    builder.sw_machine.value = builder.sw_maint.value = True
+    builder._changed()
+    assert builder.spray_section.visible and builder.machine_box.visible and builder.maint_box.visible
+    assert builder.pattern.irrigation_experiment and builder.experiment.points
+
+
+def test_machine_mismatch_offers_the_fitting_width(builder):
+    builder.sw_machine.value = True
+    builder.tf_machine_width.value, builder.tf_sections.value = '3', '2'
+    builder._changed()
+    assert 'needs 1.5 m' in builder.machine_note.value and builder.btn_fit_width.visible
+    builder._fit_width()
+    assert builder.tf_width.value == '1.5' and builder.machine_note.value == ''
+
+
+def test_design_is_saved_listed_and_deleted(view, builder):
+    builder.tf_rows.value = '7'
+    builder._changed()
+    builder.tf_name.value, builder.tf_category.value = 'Oats 2027', 'Cereals'
+    assert builder.save_design()
+    saved = ex_presets.get_preset(view.settings, 'Oats 2027')
+    assert saved.category == 'Cereals' and saved.pattern.rows == 7 and not saved.builtin
+    assert 'Oats 2027' in builder.design_names
+    builder.tf_search.value = 'cereal'
+    builder._refresh_designs()
+    assert builder.design_names == ['Oats 2027']
+    builder.tf_search.value = ''
+    builder.load_preset('Default')
+    assert builder.tf_rows.value == '10'
+    builder.load_preset('Oats 2027')
+    assert builder.tf_rows.value == '7' and builder.tf_category.value == 'Cereals'
+    builder.delete_design('Oats 2027')
+    assert ex_presets.get_preset(view.settings, 'Oats 2027') is None
+    builder.tf_name.value = ' '
+    assert not builder.save_design()
+
+
+def test_minigis_pattern_file_is_read_into_designs(view, builder, tmp_path):
+    path = tmp_path / 'experiment_patterns.xml'
+    path.write_text(ex_presets.write_experiment_patterns(
+        [ex.ExperimentPattern(name='2 1 2', rows=4, cols=6)]), encoding='utf-8')
+    assert builder.import_minigis_file(str(path)) == 1
+    assert ex_presets.get_preset(view.settings, '2 1 2').category == 'From MiniGIS'
+    assert builder.import_minigis_file(str(tmp_path / 'missing.xml')) == 0
+
+
+def test_pasted_cells_name_the_plots_and_lock_the_counts(builder):
+    builder.tf_data.value = 'A\tB\tC\nD\t\tF'
+    assert builder.apply_data()
+    assert builder.tf_rows.value == '2' and builder.tf_cols.value == '3' and builder.tf_rows.disabled
+    names_ = sorted(f.attrs['NAME'] for f in builder.experiment.parcels)
+    assert names_ == ['A', 'B', 'C', 'D', 'F']                  # the empty cell is no plot
+    builder.clear_data()
+    assert not builder.tf_rows.disabled and len(builder.experiment.parcels) == 6
+    builder.tf_data.value = ''
+    assert not builder.apply_data() and builder.data_status.value
+
+
+def test_placement_moves_and_turns_the_experiment(builder):
+    builder.tf_e.value, builder.tf_n.value, builder.tf_angle.value = '600000', '6600000', '90'
+    builder.dd_corner.value = 'br'
+    builder._changed()
+    from mgis2x_manager.ops.experiment_place import corners
+    c = corners(builder.experiment)
+    assert c['br'] == pytest.approx((600000, 6600000))
+    assert c['bl'] == pytest.approx((600000, 6600000 - 25))    # 25 m wide, turned a quarter
+    assert builder.experiment.angle == pytest.approx(90)
+
+
+def test_builder_exports_files(view, builder, tmp_path):
+    assert builder.btn_export.disabled                         # no name, no folder
+    builder.tf_exp_name.value, builder.tf_dir.value = 'Trial 1', str(tmp_path)
+    builder._refresh_export()
+    assert not builder.btn_export.disabled
+    assert builder.export_note.value == 'Writes Trial 1.geojson, Trial 1_AB.geojson.'
+    assert builder.export()
+    assert view.runner.last_result.status == 'ok'
+    assert sorted(os.listdir(tmp_path)) == ['Trial 1.geojson', 'Trial 1_AB.geojson']
+    doc = json.loads((tmp_path / 'Trial 1.geojson').read_text(encoding='utf-8'))
+    assert len(doc['features']) == 50
+
+
+def test_theme_change_keeps_the_design_in_progress(view, builder):
+    builder.tf_rows.value = '3'
+    builder.tf_exp_name.value = 'Keep me'
+    builder._changed()
+    view._rebuild()
+    assert view.builder is not builder and view.builder.control.visible
+    assert view.builder.tf_rows.value == '3' and view.builder.tf_exp_name.value == 'Keep me'
+    assert len(view.builder.experiment.parcels) == 15

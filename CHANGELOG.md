@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.0+b1] - 2026-12-14
+
+- Experiment builder screen: designs by category, live drawing, settings, plot data, placement and export.
+  (`experiment-builder-screen-v1`, minor, from 0.17.0+b1)
+
 ## [0.17.0+b1] - 2026-12-14
 
 - Experiment builder: export a built experiment to GeoJSON and Shapefile; sizes typed as text.
