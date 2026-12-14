@@ -34,7 +34,8 @@ def test_place_puts_the_chosen_corner_on_the_point(grid):
     # placing again sets the angle, it does not add to it
     again = pl.place(placed, (0.0, 0.0), angle=0.0, corner='bl')
     near(pl.corners(again), pl.corners(grid))
-    assert again.parcels[3].coords == pytest.approx(grid.parcels[3].coords)
+    for got, want in zip(again.parcels[3].coords, grid.parcels[3].coords):
+        assert got == pytest.approx(want)
 
 
 def test_pivot_turns_around_a_corner(grid):

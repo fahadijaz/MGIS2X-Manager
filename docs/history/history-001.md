@@ -579,3 +579,23 @@ Project orientation: see `docs/status.md`.
 ui/experiment_builder.py: palette(theme, spray) and legend_row(); draw_experiment() no longer uses ops.experiment.COLOR_*. Those constants stay: they are the colours MiniGIS gives the layers and are meant for writing projects. Exported files carry no colours, so nothing outside the screen changes. Looked at in a browser build in light and dark theme.
 
 ---
+## 2026-12-14 13:39 — experiment-builder-test-fix-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Fix a placement test that failed in the Windows test run.
+
+**Why:** Fixed a test of experiment placement that failed in the automatic Windows test run. The program itself is unchanged.
+
+**Files:**
+- `.patchpilot/changes/experiment-builder-test-fix-v1.json`  `new` → `58466ab17e9eab43`
+- `tests/test_experiment_place.py`  `4cf2e979c6d15312` → `84334a977eb6bd09`
+- `pyproject.toml`  `0.18.1+b1` → `0.18.2+b1`
+
+**Tests:** 209/209 tests · 209 passed in 1.46s
+
+**Notes:**
+
+tests/test_experiment_place.py compared a list of coordinate pairs with pytest.approx in one go, which the pytest version in the Windows run refuses (nested data). It now compares pair by pair. The three commits before this one show a failed run for this reason only.
+
+---

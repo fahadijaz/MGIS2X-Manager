@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.18.2+b1] - 2026-12-14
+
+- Fix a placement test that failed in the Windows test run.
+  (`experiment-builder-test-fix-v1`, patch, from 0.18.1+b1)
+
 ## [0.18.1+b1] - 2026-12-14
 
 - Experiment builder: the drawing gets its own colours and a colour key.

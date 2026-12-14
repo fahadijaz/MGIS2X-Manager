@@ -1,0 +1,21 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "experiment-builder-test-fix-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Fix a placement test that failed in the Windows test run.",
+  "commit": {
+    "message": "Fixed a test of experiment placement that failed in the automatic Windows test run. The program itself is unchanged."
+  },
+  "devlog_note": "tests/test_experiment_place.py compared a list of coordinate pairs with pytest.approx in one go, which the pytest version in the Windows run refuses (nested data). It now compares pair by pair. The three commits before this one show a failed run for this reason only.",
+  "files": [
+    "tests/test_experiment_place.py",
+    ".patchpilot/changes/experiment-builder-test-fix-v1.json"
+  ],
+  "created": "2026-12-14T13:39:30Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "209 passed in 1.46s"
+  }
+}
