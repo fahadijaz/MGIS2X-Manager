@@ -87,6 +87,8 @@ mgis2x-manager report --project D:\p\season.mgis2x --out C:\MGIS\reports --forma
 - `--preset NAME` (export, mymaps) loads a preset saved in the app; options given on the command line win over it.
 - `--dry-run` (export, mymaps) prints what would be written and writes nothing. `layers --json` gives machine-readable output.
 - The DLL folder and field-group rules come from the app's settings; `--dll-dir` overrides the folder.
+- **Reader:** with the DLL folder set and .NET working, projects are read through the MiniGIS DLLs. Otherwise the command line uses the built-in reader, which needs neither. `--reader dll` or `--reader native` forces one.
+- `mgis2x-manager check-reader --project <file>` reads one project both ways and lists every difference (layers, columns, coordinates, attribute values, labels). "No differences" on your projects is what allows the DLLs to become optional everywhere, including the app window.
 - Exit codes: 0 done, 1 a layer failed or nothing matched, 2 bad arguments or the project could not be opened.
 
 Run `mgis2x-manager <command> --help` for every option.
@@ -119,7 +121,7 @@ Layout:
 
 - `mgis2x_manager/model.py`: neutral layer model (`Feature`, `Column`, `Layer`, `ProjectSession`). No .NET, no UI.
 - `mgis2x_manager/vendor/`: `clr.py` (CLR start-up, DLL loading), `reader.py` (MiniGIS project to the neutral model).
-- `mgis2x_manager/formats/`: SHP and GeoJSON writers, CRS helpers.
+- `mgis2x_manager/formats/`: built-in `.mgis2x` reader (`mgis2x_native.py`, `pbwire.py`), SHP, GeoJSON and KML writers, CRS helpers.
 - `mgis2x_manager/ops/`: naming, filters, field groups, selection, export job, preview sketch, semantic diff.
 - `mgis2x_manager/jobs.py`: background job runner (progress, cancel, summary).
 - `mgis2x_manager/cli.py`: command line (and the entry point that starts the app when there are no arguments).

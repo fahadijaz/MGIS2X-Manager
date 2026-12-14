@@ -57,6 +57,7 @@ class Layer:
     group: Optional[str] = None
     style: Optional[dict] = None
     first_type: str = ''
+    folder: str = ''  # MiniGIS folder name (built-in reader only)
 
     @property
     def has_db(self) -> bool:

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.12.0+b1] - 2026-12-14
+
+- Read .mgis2x projects directly, without the MiniGIS DLLs or .NET, using the format description from the operator's inspection run; add a command that compares this reader with the DLL reader on a real project.
+  (`native-mgis2x-reader-v1`, minor, from 0.11.0+b1)
+
 ## [0.11.0+b1] - 2026-12-12
 
 - A one-click launcher that sets up its own environment, and a portable build that runs on PCs with no Python, no .NET and no installer.

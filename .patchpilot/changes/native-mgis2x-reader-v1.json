@@ -1,0 +1,58 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "native-mgis2x-reader-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Read .mgis2x projects directly, without the MiniGIS DLLs or .NET, using the format description from the operator's inspection run; add a command that compares this reader with the DLL reader on a real project.",
+  "commit": {
+    "message": "Projects can now be read without the MiniGIS DLLs and without .NET. The operator's inspection of a real project showed that everything is stored inside the project file and gave its exact layout, so the tool now has its own reader. The command line uses it whenever the DLLs are not available, and a new check-reader command reads one project both ways and lists every difference, so the built-in reader can be confirmed on real projects before the app window relies on it. Field grouping now also pairs layers whose names differ only by brackets or missing spaces, and the findings are written up in docs/VENDOR_API.md."
+  },
+  "devlog_note": "Inputs: the operator's report.md, report.json and .proto from tools/inspect_vendor.py on one 157-layer project (not committed; they contain layer names and local paths). New formats/pbwire.py (protobuf wire reader on offsets, plus encoders) and formats/mgis2x_native.py (cProject/cMap/cLayer/cFileInformation/geometry/DataTableProtobuf/Folders by field number; metadata on open, features decoded on demand; attribute cells converted by column type with decimal comma accepted; Layer.folder from FolderGuid). model.Layer gained 'folder'. cli.py: --reader auto|dll|native (auto falls back to the built-in reader with a note on stderr), check-reader command (diff_sessions between both readers, tolerance 1e-6). ops/groups.py: brackets separate words; keys that differ only by separators merge (real names pair 'X.shp' with 'X_AB.shp', with variants such as 'X_AB(1).shp' and a missing space). tools/inspect_vendor.py v2: unloadable types are skipped instead of failing the whole type list (Modell.dll references Windows Forms), per-project errors are printed in report.md. docs/VENDOR_API.md answers Q1-Q9 (Q4 still open). Tests: tests/mgis_builder.py builds the same project as file bytes and as stand-in vendor objects; test_native_reader.py checks both readers agree, decodes the real file's first 16 bytes as the schema predicts, and covers the command line. Timing on a synthetic project of real size (5 MB, 22,620 objects): open 0.03 s, all features 0.6 s. Not verified: any real .mgis2x file (none is available here); object order within a layer that mixes geometry kinds; labels of label-layer objects (kept empty, as the DLL path does); multi-part geometries are flattened as in the DLL path. The app window is unchanged and still requires the DLL folder.",
+  "decision": {
+    "title": "Own reader for .mgis2x; rename will edit the file at wire level",
+    "body": "The inspection showed a .mgis2x is one self-contained protobuf message and yielded its schema. The tool therefore gets its own reader instead of depending on the proprietary DLLs and .NET for reading; this is also what lets a browser version open projects. The DLL reader stays as the reference until the operator's check-reader run shows no differences on real projects, and the app window keeps using it until then. For rename, the file will be edited at wire level (replace the layer-name bytes, fix the enclosing lengths) rather than loaded and re-saved through the DLLs, because the DLL round trip changes the bytes (2,312 fewer on the inspected project) and could drop fields it does not model. Rejected: generating code from the .proto with a protobuf library (adds a dependency and a build step, and the wire-level edit needs offsets anyway)."
+  },
+  "files": [
+    "README.md",
+    "docs/VENDOR_API.md",
+    "docs/architecture.md",
+    "docs/development.md",
+    "mgis2x_manager/cli.py",
+    "mgis2x_manager/formats/mgis2x_native.py",
+    "mgis2x_manager/formats/pbwire.py",
+    "mgis2x_manager/model.py",
+    "mgis2x_manager/ops/groups.py",
+    "tests/mgis_builder.py",
+    "tests/test_cli.py",
+    "tests/test_native_reader.py",
+    "tools/inspect_vendor.py",
+    ".patchpilot/changes/native-mgis2x-reader-v1.json"
+  ],
+  "learnings": [
+    {
+      "kind": "mistake",
+      "text": "The inspection script lost its whole type listing because one type's namespace could not be loaded; the try/except was around describing a type, not around reading its namespace. Guard each item of a reflection loop separately."
+    },
+    {
+      "kind": "mistake",
+      "text": "The inspection report showed a project with a wrong path as an empty section with no error, because project-level errors were collected but never printed."
+    },
+    {
+      "kind": "worked",
+      "text": "Asking the vendor's own serialiser for its schema turned a proprietary-DLL dependency into a documented file format."
+    }
+  ],
+  "bootstrap_sections": {
+    "Project state": "v0.1 and milestones M1-M4 of docs/SPEC_v0.2.md are on main, plus three M5 items (project report, export presets, command line), a run.bat launcher, a portable no-Python build, and a built-in .mgis2x reader that needs no DLLs or .NET (command line only so far). The operator's inspection run answered the format questions (docs/VENDOR_API.md); Q4 (does MiniGIS open a file we changed) is still open. Waiting on the operator: run 'mgis2x-manager check-reader --project <file>' on real projects and report the output. Next, in order: rename (names CSV out and in, validation, review, then Save As as a wire-level edit), make the app window use the built-in reader once check-reader passes, the browser version (it can now read .mgis2x directly; hosting location still to be chosen by the operator), remaining M5 items (merged exports, GPX/GeoPackage, CSV-WKT), rebuild."
+  },
+  "tests_author": {
+    "summary": "108 passed, 6 skipped",
+    "skipped_reason": "Flet and pyproj are not installed in the Linux workspace; Windows CI runs those tests"
+  },
+  "created": "2026-12-14T10:46:54Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "108 passed, 6 skipped in 0.35s"
+  }
+}

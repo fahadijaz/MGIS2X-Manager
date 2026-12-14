@@ -32,3 +32,11 @@ The no-install build is a zipped folder (not a single self-extracting file and n
 
 ---
 
+## D5 — Own reader for .mgis2x; rename will edit the file at wire level
+
+*2026-12-14*
+
+The inspection showed a .mgis2x is one self-contained protobuf message and yielded its schema. The tool therefore gets its own reader instead of depending on the proprietary DLLs and .NET for reading; this is also what lets a browser version open projects. The DLL reader stays as the reference until the operator's check-reader run shows no differences on real projects, and the app window keeps using it until then. For rename, the file will be edited at wire level (replace the layer-name bytes, fix the enclosing lengths) rather than loaded and re-saved through the DLLs, because the DLL round trip changes the bytes (2,312 fewer on the inspected project) and could drop fields it does not model. Rejected: generating code from the .proto with a protobuf library (adds a dependency and a build step, and the wire-level edit needs offsets anyway).
+
+---
+

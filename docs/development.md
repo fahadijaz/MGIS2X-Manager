@@ -62,9 +62,14 @@ The workflow's smoke test fails the build if `doctor` is not ready, if the CLR w
 - Attribute rows are paired with objects by position. Whether that is how MiniGIS links them is a Phase 0 question; a warning is logged when the counts differ.
 - DBF field names are limited to 10 characters; clashes get a numeric suffix.
 
+## Two readers
+
+`vendor/reader.py` (MiniGIS DLLs through .NET) and `formats/mgis2x_native.py` (direct) must give the same `ProjectSession`. `tests/mgis_builder.py` builds a project once as file bytes and as stand-in vendor objects, and `test_native_reader.py` checks the two readers agree on it. On real projects the operator runs `mgis2x-manager check-reader`. The app window still uses the DLL reader; it switches once the operator confirms no differences.
+
 ## Read next
 
 1. `docs/status.md`: where things stand
+1. `docs/VENDOR_API.md`: the file format and what the inspection found
 2. `docs/architecture.md`: how it is built
 3. `docs/decisions/`: why, in number order
 4. `docs/history/`: what changed, in number order

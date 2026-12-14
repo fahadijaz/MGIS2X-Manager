@@ -38,7 +38,7 @@ import sys
 import time
 import traceback
 
-TOOL_VERSION = '1'
+TOOL_VERSION = '2'
 
 # Keyword hints per Phase 0 question. MiniGIS uses German member names in
 # places (Pfad = path), so German terms are included.
@@ -146,6 +146,12 @@ def render_markdown(report: dict) -> str:
 
     for p in report.get('projects', []):
         L += [f"## Project `{_md_escape(p.get('file_name', '?'))}`", '']
+        for perr in p.get('errors', []):
+            L.append(f'- Error: {_md_escape(truncate(perr, 300))}')
+        if p.get('errors'):
+            L.append('')
+        if 'file' not in p:
+            continue
         f = p.get('file', {})
         L.append(f"Size {f.get('size', '?')} bytes; first bytes `{f.get('first_bytes_hex', '')}`; "
                  f"gzip {f.get('gzip')}, zip {f.get('zip')}, protobuf plausible {f.get('protobuf_plausible')}.")
@@ -364,7 +370,11 @@ def describe_assembly(c: _Clr, asm, namespace_prefix: str = 'MiniGIS') -> tuple:
     counts = {}
     out = []
     for t in types:
-        ns = str(t.Namespace or '')
+        try:
+            ns = str(t.Namespace or '')
+        except Exception:  # a type whose dependencies are missing (e.g. Windows Forms)
+            counts['(unloadable)'] = counts.get('(unloadable)', 0) + 1
+            continue
         counts[ns] = counts.get(ns, 0) + 1
         if ns.startswith(namespace_prefix) and not str(t.Name).startswith('<'):
             try:

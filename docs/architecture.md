@@ -9,6 +9,7 @@ The app reads a MiniGIS project once into a neutral, .NET-free model; every outp
 | `mgis2x_manager/model.py` | Neutral model: `Feature`, `Column`, `Layer`, `ProjectSession` (lazy, cached features) | standard library |
 | `mgis2x_manager/vendor/clr.py` | CLR start-up, loading every DLL in a folder, assembly lookup, `is_available()` | pythonnet, .NET 7+ |
 | `mgis2x_manager/vendor/reader.py` | `.mgis2x` → `cProject` (protobuf-net) → `ProjectSession`; geometry, attribute and label extraction; `load_session` opens a project as a job step (used by the app and the command line) | `vendor/clr.py`, vendor DLLs |
+| `mgis2x_manager/formats/mgis2x_native.py`, `pbwire.py` | Built-in reader: `.mgis2x` bytes → `ProjectSession` with no DLLs or .NET (protobuf wire format, field numbers from `docs/VENDOR_API.md`); metadata on open, features on demand | model |
 | `mgis2x_manager/formats/` | `shp.py`, `geojson.py`, `kml.py` (My Maps KML/KMZ, split at 2,000 features / 5 MB) writers; `crs.py` (EPSG, .prj WKT, transformers); `common.py` (ring closing, degenerate filtering) | pyshp, pyproj |
 | `mgis2x_manager/ops/` | `naming.py` (safe names, OneDrive check), `filter.py` (v0.1 filters and the browser's `LayerFilter`, sorting), `groups.py` (field groups and roles), `selection.py`, `export_job.py` (SHP/GeoJSON export as a job), `mymaps_job.py` (KML export: plots per field or field outlines), `outline.py` (minimum rotated rectangle and convex hull of a layer's plots), `report.py` (project summary as Markdown or HTML), `presets.py` (named export setups), `sketch.py` (preview geometry), `diff.py` (semantic project diff) | model, formats |
 | `mgis2x_manager/jobs.py` | One-at-a-time background jobs: progress 0..1, cancel, log, end-of-job summary | standard library |
@@ -28,7 +29,7 @@ The app reads a MiniGIS project once into a neutral, .NET-free model; every outp
 
 | File | Read / written | Notes |
 |---|---|---|
-| `.mgis2x` | read | protobuf-net serialisation of `MiniGIS_V2.cProject`; opened read-only with shared access. Whether layers embed geometry or reference external files is Phase 0 question Q1 |
+| `.mgis2x` | read | one protobuf message (`cProject`), no header or compression; geometry, attribute tables, labels, styles and folders are embedded (see `docs/VENDOR_API.md`). Read either through the vendor DLLs (`vendor/reader.py`) or directly (`formats/mgis2x_native.py`); opened read-only |
 | Shapefile (`.shp/.shx/.dbf/.prj`) | written | one set per layer; attributes + `_label`; DBF names ≤ 10 chars, de-duplicated |
 | KML / KMZ | written | for Google My Maps: WGS 84 lon/lat, polygons only, attributes as ExtendedData, one Document per file, `_partN` when split |
 | GeoJSON | written | one FeatureCollection per layer; optional pre-RFC 7946 `crs` member |

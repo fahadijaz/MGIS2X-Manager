@@ -317,3 +317,40 @@ Learnings:
 - [worked] A smoke test in CI that starts the packaged programs and checks where the runtime and the window process were loaded from caught both packaging faults before any user saw them.
 
 ---
+## 2026-12-14 10:46 — native-mgis2x-reader-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Read .mgis2x projects directly, without the MiniGIS DLLs or .NET, using the format description from the operator's inspection run; add a command that compares this reader with the DLL reader on a real project.
+
+**Why:** Projects can now be read without the MiniGIS DLLs and without .NET. The operator's inspection of a real project showed that everything is stored inside the project file and gave its exact layout, so the tool now has its own reader. The command line uses it whenever the DLLs are not available, and a new check-reader command reads one project both ways and lists every difference, so the built-in reader can be confirmed on real projects before the app window relies on it. Field grouping now also pairs layers whose names differ only by brackets or missing spaces, and the findings are written up in docs/VENDOR_API.md.
+
+**Files:**
+- `.patchpilot/changes/native-mgis2x-reader-v1.json`  `new` → `356f4210666471d2`
+- `README.md`  `5cebaba324559f37` → `8d8f6b7cd6b2e469`
+- `docs/VENDOR_API.md`  `new` → `4e9f26a7e4f99b5e`
+- `docs/architecture.md`  `4723acb7a9f52d36` → `1716dcca653c3de4`
+- `docs/development.md`  `14a91d0789e47012` → `f9262271b73ea48e`
+- `mgis2x_manager/cli.py`  `8d3331500fe78f19` → `2547ab4f3be4ac18`
+- `mgis2x_manager/formats/mgis2x_native.py`  `new` → `cdbcdc70d302f2aa`
+- `mgis2x_manager/formats/pbwire.py`  `new` → `727ad39e56935f7d`
+- `mgis2x_manager/model.py`  `2eb662ad6ad75b9b` → `3483a36a83fc97a7`
+- `mgis2x_manager/ops/groups.py`  `4dc7d4fb241480e4` → `5f60d3f94b5774e6`
+- `tests/mgis_builder.py`  `new` → `810cc71060387a6d`
+- `tests/test_cli.py`  `c2c7c613f8044e15` → `a92e4712b7bb9404`
+- `tests/test_native_reader.py`  `new` → `ef0f1cbbe3968df4`
+- `tools/inspect_vendor.py`  `92cb9ca021e17420` → `6e86075bb76f328e`
+- `pyproject.toml`  `0.11.0+b1` → `0.12.0+b1`
+
+**Tests:** 108/108 tests · 108 passed, 6 skipped in 0.35s
+
+**Notes:**
+
+Inputs: the operator's report.md, report.json and .proto from tools/inspect_vendor.py on one 157-layer project (not committed; they contain layer names and local paths). New formats/pbwire.py (protobuf wire reader on offsets, plus encoders) and formats/mgis2x_native.py (cProject/cMap/cLayer/cFileInformation/geometry/DataTableProtobuf/Folders by field number; metadata on open, features decoded on demand; attribute cells converted by column type with decimal comma accepted; Layer.folder from FolderGuid). model.Layer gained 'folder'. cli.py: --reader auto|dll|native (auto falls back to the built-in reader with a note on stderr), check-reader command (diff_sessions between both readers, tolerance 1e-6). ops/groups.py: brackets separate words; keys that differ only by separators merge (real names pair 'X.shp' with 'X_AB.shp', with variants such as 'X_AB(1).shp' and a missing space). tools/inspect_vendor.py v2: unloadable types are skipped instead of failing the whole type list (Modell.dll references Windows Forms), per-project errors are printed in report.md. docs/VENDOR_API.md answers Q1-Q9 (Q4 still open). Tests: tests/mgis_builder.py builds the same project as file bytes and as stand-in vendor objects; test_native_reader.py checks both readers agree, decodes the real file's first 16 bytes as the schema predicts, and covers the command line. Timing on a synthetic project of real size (5 MB, 22,620 objects): open 0.03 s, all features 0.6 s. Not verified: any real .mgis2x file (none is available here); object order within a layer that mixes geometry kinds; labels of label-layer objects (kept empty, as the DLL path does); multi-part geometries are flattened as in the DLL path. The app window is unchanged and still requires the DLL folder.
+
+Learnings:
+- [mistake] The inspection script lost its whole type listing because one type's namespace could not be loaded; the try/except was around describing a type, not around reading its namespace. Guard each item of a reflection loop separately.
+- [mistake] The inspection report showed a project with a wrong path as an empty section with no error, because project-level errors were collected but never printed.
+- [worked] Asking the vendor's own serialiser for its schema turned a proprietary-DLL dependency into a documented file format.
+
+---

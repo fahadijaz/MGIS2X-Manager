@@ -40,11 +40,11 @@ class GroupRules:
 
 
 def normalise(name: str) -> str:
-    """Lower case, no ``.shp``, runs of space/``-``/``.`` as one ``_``."""
+    """Lower case, no ``.shp``, runs of space, ``-``, ``.`` and brackets as one ``_``."""
     s = str(name).strip().lower()
     if s.endswith('.shp'):
         s = s[:-4]
-    s = re.sub(r'[\s\-.]+', '_', s)
+    s = re.sub(r'[\s\-.()]+', '_', s)
     return re.sub(r'_+', '_', s).strip('_')
 
 
@@ -92,8 +92,10 @@ def assign_groups(layers, rules: Optional[GroupRules] = None,
     """
     overrides = overrides or {}
     groups: 'OrderedDict[str, list]' = OrderedDict()
+    compact = {}  # key without separators -> first key seen ('24x_y' and '24_x_y' are one field)
     for lyr in layers:
         key = overrides.get(lyr.source_name) or field_key(lyr.source_name, rules)
+        key = compact.setdefault(key.replace('_', ''), key)
         lyr.group = key
         groups.setdefault(key, []).append(lyr)
     return groups

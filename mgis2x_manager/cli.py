@@ -8,6 +8,11 @@ here and never imports Flet::
     mgis2x-manager mymaps  --project P --out DIR [--mode plots|outlines] [filters] [--dry-run]
     mgis2x-manager report  --project P --out DIR [--format html|md]
     mgis2x-manager doctor  (checks that this PC can read MiniGIS projects)
+    mgis2x-manager check-reader --project P  (compares the built-in reader with the MiniGIS DLLs)
+
+Projects are read with the MiniGIS DLLs when their folder is set and .NET
+works, otherwise with the built-in reader, which needs neither;
+--reader dll|native forces one.
 
 Filters: --name "vollebekk -old" --type polygon --group vollebekk_2026
 --min-objects N --max-objects N --with-attrs/--without-attrs --set NAME
@@ -44,6 +49,8 @@ class CliError(Exception):
 def _add_common(p):
     p.add_argument('--project', required=True, help='the .mgis2x file (opened read-only)')
     p.add_argument('--dll-dir', help='MiniGIS DLL folder (default: the one saved in the app)')
+    p.add_argument('--reader', choices=('auto', 'dll', 'native'), default='auto',
+                   help='auto: the MiniGIS DLLs when available, else the built-in reader')
     f = p.add_argument_group('filters (as in the layer browser)')
     f.add_argument('--name', default='', help='words that must all appear; -word excludes')
     f.add_argument('--type', action='append', choices=TYPE_CHOICES, default=[], help='repeatable')
@@ -98,6 +105,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--no-extents', action='store_true')
 
     sub.add_parser('doctor', help='check that this PC can read MiniGIS projects')
+
+    p = sub.add_parser('check-reader', help='compare the built-in reader with the MiniGIS DLLs on one project')
+    p.add_argument('--project', required=True)
+    p.add_argument('--dll-dir', help='MiniGIS DLL folder (default: the one saved in the app)')
+    p.add_argument('--tol', type=float, default=1e-6, help='coordinate tolerance (default 0.000001)')
     return ap
 
 
@@ -214,6 +226,59 @@ def doctor(settings, out) -> int:
     return OK if ok else FAILED
 
 
+def pick_loader(reader: str, dll: str, err) -> tuple:
+    """(loader, reader used) for --reader auto|dll|native."""
+    from .formats.mgis2x_native import load_session as native_loader
+    if reader == 'native':
+        return native_loader, 'native'
+    from .vendor import clr
+    ok, msg = clr.check_dll_dir(dll)
+    if reader == 'dll':
+        if not ok:
+            raise CliError(f'MiniGIS DLL folder: {msg} Use --dll-dir or set it in the app.')
+        from .vendor.reader import load_session as dll_loader
+        return dll_loader, 'dll'
+    if ok and clr.is_available()[0]:
+        from .vendor.reader import load_session as dll_loader
+        return dll_loader, 'dll'
+    print('Reading with the built-in reader (MiniGIS DLLs not used).', file=err)
+    return native_loader, 'native'
+
+
+def _open(runner, loader, dll, path):
+    holder = {}
+    runner.start('Open project', lambda ctx: holder.setdefault('s', loader(dll, path, ctx)))
+    if runner.last_result.status != 'ok':
+        raise CliError(f'Could not open the project: {runner.last_result.error}')
+    return holder['s'], runner.last_result.duration
+
+
+def check_reader(args, settings, out, err, loaders=None) -> int:
+    """Read one project with both readers and list every difference. 0 = identical."""
+    from .ops.diff import diff_sessions
+    if not os.path.isfile(args.project):
+        raise CliError(f'Project not found: {args.project}')
+    dll = args.dll_dir or settings.get('mgis_dll') or default_dll_dir()
+    if loaders is None:
+        loaders = (pick_loader('dll', dll, err)[0], pick_loader('native', dll, err)[0])
+    runner = JobRunner(spawn=lambda fn: fn())
+    a, ta = _open(runner, loaders[0], dll, args.project)
+    b, tb = _open(runner, loaders[1], dll, args.project)
+    for label, s, t in (('MiniGIS DLLs:   ', a, ta), ('Built-in reader:', b, tb)):
+        print(f'{label} {len(s.layers)} layers, {sum(l.count for l in s.layers)} objects, opened in {t:.1f} s', file=out)
+    b.name = a.name  # the DLL reader takes the name from the project, the built-in one may fall back to the file name
+    diffs = diff_sessions(a, b, tol=args.tol, max_per_layer=3)
+    if not diffs:
+        print('No differences: layers, columns, coordinates, attribute values and labels all match.', file=out)
+        return OK
+    print(f'{len(diffs)} difference(s):', file=out)
+    for d in diffs[:60]:
+        print(f'  {d}', file=out)
+    if len(diffs) > 60:
+        print(f'  ... and {len(diffs) - 60} more', file=out)
+    return FAILED
+
+
 def main(argv=None, loader=None, out=None, err=None) -> int:
     """Run one command. ``loader(dll_dir, path, ctx) -> ProjectSession`` (tests pass a fake)."""
     out = out or sys.stdout
@@ -222,25 +287,21 @@ def main(argv=None, loader=None, out=None, err=None) -> int:
     settings = load_settings()
     if args.command == 'doctor':
         return doctor(settings, out)
+    if args.command == 'check-reader':
+        try:
+            return check_reader(args, settings, out, err)
+        except CliError as ex:
+            print(f'Error: {ex}', file=err)
+            return USAGE_ERROR
     log = (lambda m, e=False: print(m, file=err if e else out)) if args.verbose else None
     runner = JobRunner(spawn=lambda fn: fn(), on_log=log)
     try:
+        dll = args.dll_dir or settings.get('mgis_dll') or default_dll_dir()
         if loader is None:
-            from .vendor.clr import check_dll_dir
-            from .vendor.reader import load_session as loader
-            dll = args.dll_dir or settings.get('mgis_dll') or default_dll_dir()
-            ok, msg = check_dll_dir(dll)
-            if not ok:
-                raise CliError(f'MiniGIS DLL folder: {msg} Use --dll-dir or set it in the app.')
-        else:
-            dll = args.dll_dir or ''
+            loader, _ = pick_loader(args.reader, dll, err)
         if not os.path.isfile(args.project):
             raise CliError(f'Project not found: {args.project}')
-        holder = {}
-        runner.start('Open project', lambda ctx: holder.setdefault('s', loader(dll, args.project, ctx)))
-        if runner.last_result.status != 'ok':
-            raise CliError(f'Could not open the project: {runner.last_result.error}')
-        session = holder['s']
+        session, _ = _open(runner, loader, dll, args.project)
         groups, layers = select(session, args, settings)
 
         if args.command == 'layers':
