@@ -1,0 +1,27 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "experiment-builder-import-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Experiment builder: plot data from the clipboard or a delimited file, including files that carry plot and gap sizes.",
+  "commit": {
+    "message": "The experiment builder can now take plot data from outside: a block of cells copied from a spreadsheet, where each cell names a plot and an empty cell leaves the plot out, or a file with a row and a column number per line (Schlingmann, Haldrup, piaf and WINTERSTEIGER layouts are built in). Files can also set the plot widths, plot lengths and way widths. Mistakes in a file are reported with the line number. Still calculation only: the screen follows."
+  },
+  "devlog_note": "New ops/experiment_import.py and tests. Same matching rules as MiniGIS: clipboard lines reversed so the top line is the top row; row-and-column files set the grid size from the highest numbers, give every other column to the plot as text, and plots the file does not mention are removed, then '||' is renumbered. Dimension lists become ops.experiment.Overrides; base widths default to 0 when widths are given. Differences from MiniGIS, all deliberate: clipboard lines of unequal length are padded (MiniGIS flattens the cells and shifts every later plot); dimension values are compared as numbers, so 150 and 150.0 agree; a non-numeric row or column is an error with its line number instead of a silent failure; a row or column with no dimension value is an error; a UTF-8 byte order mark is ignored. Not done: MiniGIS's 'import with coordinates' assignment (not offered in the experiment editor), the import preview dialog of the Haldrup pattern, user-defined import patterns on disk and the pattern editor. The name used when an imported column clashes with a typed column is '<name>_1'; MiniGIS's exact suffix is unknown and should be checked on a real import.",
+  "files": [
+    "mgis2x_manager/ops/experiment_import.py",
+    "tests/test_experiment_import.py",
+    "docs/architecture.md",
+    ".patchpilot/changes/experiment-builder-import-v1.json"
+  ],
+  "tests_author": {
+    "summary": "139 passed, 1 skipped",
+    "skipped_reason": "Flet is not installed in the Linux workspace, so the UI tests skip; Windows CI runs them"
+  },
+  "created": "2026-12-14T12:44:13Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "139 passed, 1 skipped in 0.52s"
+  }
+}

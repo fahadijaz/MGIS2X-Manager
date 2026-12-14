@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.14.0+b1] - 2026-12-14
+
+- Experiment builder: plot data from the clipboard or a delimited file, including files that carry plot and gap sizes.
+  (`experiment-builder-import-v1`, minor, from 0.13.0+b1)
+
 ## [0.13.0+b1] - 2026-12-14
 
 - Experiment builder core: plot grids, AB lines, maintenance lines and spray experiments from a pattern, as tested plain-Python logic.

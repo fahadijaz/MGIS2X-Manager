@@ -445,3 +445,25 @@ Project orientation: see `docs/status.md`.
 New ops/experiment.py and tests/test_experiment.py, written from a behaviour spec of MiniGIS V2's parcel experiment editor (program files of April 2023), not from vendor code. Kept the same: value-list sizes (rows+1 for lengths and ways), plot ring order, attribute columns and feature ids (2100, 1101-1104), layer roles (1 lines, 2 parcel, 4 irrigation), colours, line naming with zero-based zero-padded numbers, the machine rules (one alley per pass with sections > 1, floor(width/machine) alleys per plot with one section, way lines ending at the centre of an incomplete last pass), maintenance line filter, spray lane and its points. Deliberate differences: section count 0 is refused (MiniGIS divides by zero); a chosen but missing pattern is an error instead of a stale preview; maintenance alley lines end at the real top of the grid (MiniGIS uses the pattern value after the last row); DATE and TIME use a fixed format (dd.mm.yyyy, HH:MM) instead of the PC's; line names default to English (Alley, Way, Maintenance) and are options, MiniGIS uses its interface language. Not verified against a project made by MiniGIS itself: the operator still has to supply one. Work is on the branch experiment-builder at the operator's request; main is untouched. Next: pattern XML files compatible with MiniGIS, clipboard and file import, the builder screen with preview, export, then writing experiments into .mgis2x.
 
 ---
+## 2026-12-14 12:44 — experiment-builder-import-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Experiment builder: plot data from the clipboard or a delimited file, including files that carry plot and gap sizes.
+
+**Why:** The experiment builder can now take plot data from outside: a block of cells copied from a spreadsheet, where each cell names a plot and an empty cell leaves the plot out, or a file with a row and a column number per line (Schlingmann, Haldrup, piaf and WINTERSTEIGER layouts are built in). Files can also set the plot widths, plot lengths and way widths. Mistakes in a file are reported with the line number. Still calculation only: the screen follows.
+
+**Files:**
+- `.patchpilot/changes/experiment-builder-import-v1.json`  `new` → `4eb6f5011bfe7305`
+- `mgis2x_manager/ops/experiment_import.py`  `new` → `937ed879a842ee08`
+- `tests/test_experiment_import.py`  `new` → `b6ab7716b2d58b35`
+- `docs/architecture.md`  `a0048cf16b2c5512` → `7cd67f40bbe76da6`
+- `pyproject.toml`  `0.13.0+b1` → `0.14.0+b1`
+
+**Tests:** 139/139 tests · 139 passed, 1 skipped in 0.52s
+
+**Notes:**
+
+New ops/experiment_import.py and tests. Same matching rules as MiniGIS: clipboard lines reversed so the top line is the top row; row-and-column files set the grid size from the highest numbers, give every other column to the plot as text, and plots the file does not mention are removed, then '||' is renumbered. Dimension lists become ops.experiment.Overrides; base widths default to 0 when widths are given. Differences from MiniGIS, all deliberate: clipboard lines of unequal length are padded (MiniGIS flattens the cells and shifts every later plot); dimension values are compared as numbers, so 150 and 150.0 agree; a non-numeric row or column is an error with its line number instead of a silent failure; a row or column with no dimension value is an error; a UTF-8 byte order mark is ignored. Not done: MiniGIS's 'import with coordinates' assignment (not offered in the experiment editor), the import preview dialog of the Haldrup pattern, user-defined import patterns on disk and the pattern editor. The name used when an imported column clashes with a typed column is '<name>_1'; MiniGIS's exact suffix is unknown and should be checked on a real import.
+
+---
