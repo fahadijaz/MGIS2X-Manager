@@ -88,7 +88,7 @@ mgis2x-manager report --project D:\p\season.mgis2x --out C:\MGIS\reports --forma
 - `--dry-run` (export, mymaps) prints what would be written and writes nothing. `layers --json` gives machine-readable output.
 - The DLL folder and field-group rules come from the app's settings; `--dll-dir` overrides the folder.
 - **Reader:** with the DLL folder set and .NET working, projects are read through the MiniGIS DLLs. Otherwise the command line uses the built-in reader, which needs neither. `--reader dll` or `--reader native` forces one.
-- `mgis2x-manager check-reader --project <file>` reads one project both ways and lists every difference (layers, columns, coordinates, attribute values, labels). "No differences" on your projects is what allows the DLLs to become optional everywhere, including the app window.
+- `mgis2x-manager check-reader --project <file>` reads one project both ways and lists every difference (layers, columns, coordinates, attribute values, labels). It prints a short summary with one example per kind of difference. Agreement on your projects is what allows the DLLs to become optional everywhere, including the app window.
 - Exit codes: 0 done, 1 a layer failed or nothing matched, 2 bad arguments or the project could not be opened.
 
 Run `mgis2x-manager <command> --help` for every option.

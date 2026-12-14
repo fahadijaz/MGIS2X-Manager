@@ -92,16 +92,23 @@ def decode_object(buf, kind: str, a: int, b: int) -> tuple:
             if num == 5 and wt == BYTES:
                 return _geopoint(buf, p, q), ''
         return [], ''
-    return [], ''           # measures have no single geometry
+    if kind == 'measure':   # cGeomeasure: label = 1 (its text is the measured length); no single geometry
+        for num, wt, p, q in fields(buf, a, b):
+            if num == 1 and wt == BYTES:
+                return [], _label_text(buf, p, q)
+    return [], ''
 
 
 def convert_value(s: str, dotnet_type: str):
-    """An attribute cell (stored as text) as the value the DLL reader gives.
+    """An attribute cell (stored as text) as a typed value.
 
-    Numbers become int / float (a decimal comma is accepted); an empty cell
-    in a numeric column is None; text stays text.
+    An empty cell is None in every column (MiniGIS stores "no value" as
+    empty text). Numbers become int / float. Decimals are stored with a
+    point; a decimal comma is accepted too. Text stays text.
     """
     t = dotnet_type or ''
+    if s == '':
+        return None
     if any(k in t for k in _INT):
         v = s.strip()
         if not v:
@@ -129,6 +136,12 @@ def convert_value(s: str, dotnet_type: str):
     return s
 
 
+def clean_type(t: str) -> str:
+    """'System.Int32, mscorlib, Version=4.0.0.0, ...' -> 'System.Int32' (as the DLL reader names it)."""
+    t = (t or '').split(',')[0].strip() or 'System.String'
+    return t if '.' in t else 'System.' + t
+
+
 class _Table:
     """DataTableProtobuf { ColumnNames = 2; Rows = 3 { Columns = 1 }; ColumnTypes = 4 }"""
 
@@ -145,7 +158,7 @@ class _Table:
             elif num == 3:
                 self.rows.append((p, q))
         types += ['System.String'] * (len(names) - len(types))
-        self.columns = [Column(n, t if '.' in t else 'System.' + t) for n, t in zip(names, types)]
+        self.columns = [Column(n, clean_type(t)) for n, t in zip(names, types)]
 
     def row(self, i: int) -> dict:
         p, q = self.rows[i]

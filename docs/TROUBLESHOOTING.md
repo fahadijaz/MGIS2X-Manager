@@ -21,6 +21,11 @@
 - **Cause:** an interrupted pip install left `~*` folders in `site-packages`.
 - **Fix:** delete every `~*` folder there (the package and its `.dist-info`), then retry the install. Do not uninstall pythonnet to fix this.
 
+## Decimal attribute values are 100 times too large (area 825 instead of 8.25)
+
+- **Cause:** the project was read through the MiniGIS DLLs on a PC whose regional settings use a decimal comma; the DLLs then misread decimals stored with a point.
+- **Fix:** read with the built-in reader: add `--reader native` on the command line. `mgis2x-manager check-reader --project <file>` shows the affected columns.
+
 ## Portable build: "Windows protected your PC"
 
 - **Cause:** the program is not code-signed.

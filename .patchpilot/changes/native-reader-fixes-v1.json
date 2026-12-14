@@ -1,0 +1,42 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "native-reader-fixes-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Fix three mismatches the operator's first check-reader run showed in the built-in reader, and make check-reader print a short grouped summary.",
+  "commit": {
+    "message": "The built-in project reader now agrees with the MiniGIS DLLs on the three points the first real comparison turned up: column types are named the same way, an empty cell counts as no value, and measures return their text. The comparison also showed that the DLLs misread decimal numbers on a PC that uses a decimal comma (a plot area of 8.25 came back as 825), which the built-in reader gets right. The check-reader command now prints a short summary with one example per kind of difference instead of hundreds of lines."
+  },
+  "devlog_note": "From the operator's check-reader output on a 157-layer project (20,759 objects; layers and counts matched). formats/mgis2x_native.py: clean_type keeps the type name before the first comma (file stores assembly-qualified names); convert_value returns None for an empty cell in every column type; measure objects return their label text. ops/diff.py: compare_readers and format_comparison group differences (layers, coordinates, labels, per attribute column with counts for 'empty vs no value' and 'decimal point lost', one example each); cli check-reader uses them. Docs: VENDOR_API.md section on the first comparison, TROUBLESHOOTING entry for the decimal misread. Still unexplained: positions of label-layer objects differed between the readers; the new output prints both values so the next run shows which side is off. The DLL reader's decimal misread is not fixed here (it is inside the vendor DLL's use of the PC's regional settings); the plan is to make the built-in reader the default once the next run confirms it.",
+  "files": [
+    "README.md",
+    "docs/TROUBLESHOOTING.md",
+    "docs/VENDOR_API.md",
+    "mgis2x_manager/cli.py",
+    "mgis2x_manager/formats/mgis2x_native.py",
+    "mgis2x_manager/ops/diff.py",
+    "tests/mgis_builder.py",
+    "tests/test_native_reader.py",
+    ".patchpilot/changes/native-reader-fixes-v1.json"
+  ],
+  "learnings": [
+    {
+      "kind": "mistake",
+      "text": "The first check-reader printed every difference as a full line; a 157-layer project produced 461 lines and the report cut off after 60. A comparison tool should group differences by kind and show one example each."
+    },
+    {
+      "kind": "note",
+      "text": "MiniGIS stores decimals with a point; its DLLs parse them with the PC's regional settings, so on a decimal-comma PC 8.25 is read as 825."
+    }
+  ],
+  "tests_author": {
+    "summary": "110 passed, 6 skipped",
+    "skipped_reason": "Flet and pyproj are not installed in the Linux workspace; Windows CI runs those tests"
+  },
+  "created": "2026-12-14T11:01:29Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "110 passed, 6 skipped in 0.43s"
+  }
+}

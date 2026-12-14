@@ -43,6 +43,17 @@ Three layers at the top of a project are MiniGIS's own: `Prj_Measurement` (measu
 
 Zero values are written explicitly in places (for example `coordsystem = 0`), so a missing field and a zero field are not the same bytes. This matters only for writing.
 
+## First comparison on a real project
+
+The operator ran `check-reader` on the same 157-layer project (20,759 objects). Layer names, order, types and counts matched. It showed:
+
+- **Column types** are stored with their assembly name (`System.Int32, mscorlib, Version=4.0.0.0, ...`). The built-in reader now keeps the part before the first comma.
+- **An empty cell means "no value"** in every column, text columns included: the DLLs return no value where the file holds empty text. The built-in reader now does the same.
+- **`||` is the 1-based object number** (first row 1, second 2, ...), which confirms rows pair with objects by position (Q6).
+- **Measures carry their text in their label** (the measured length); the built-in reader now returns it.
+- **Decimals are stored with a point, and the DLLs misread them on a PC whose regional settings use a decimal comma.** A plot area stored as `8.25` came back from the DLLs as `825.0`. The built-in reader reads the stored text and returns 8.25. Exports made through the DLL reader on such a PC carry the wrong decimal values.
+- **Label-layer positions** differed between the readers; the first report did not print the values. `check-reader` now prints one example per kind of difference.
+
 ## What follows from this
 
 - **Reading without the DLLs.** `mgis2x_manager/formats/mgis2x_native.py` reads projects directly. `mgis2x-manager check-reader --project <file>` compares it with the DLL reader on a real project; once that reports no differences, the DLLs and .NET become optional and a browser version can open `.mgis2x` files itself.

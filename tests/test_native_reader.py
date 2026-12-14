@@ -14,7 +14,7 @@ from mgis_builder import as_fakes, build
 
 PLOT_COLS = [('||', 'System.Int32'), ('ROW', 'System.Int32'), ('NAME', 'System.String'), ('AREA', 'System.Double')]
 SPEC = [
-    {'name': 'Prj_Measurement', 'kind': 'measure', 'objects': [{'coords': [(1.0, 2.0), (3.0, 4.0)]}],
+    {'name': 'Prj_Measurement', 'kind': 'measure', 'objects': [{'coords': [(1.0, 2.0), (3.0, 4.0)], 'label': '12,50 m'}],
      'columns': [('||', 'System.Int32'), ('VALUE', 'System.String')], 'rows': [['0', '12,5 m']]},
     {'name': 'Prj_Label', 'kind': 'label', 'objects': [{'coords': [(597000.5, 6615000.25)], 'label': 'Felt A'}],
      'columns': [('||', 'System.Int32'), ('TEXT', 'System.String')], 'rows': [['0', 'Felt A']]},
@@ -87,7 +87,7 @@ def test_features():
     f = s.features(3)
     assert f[0].coords[2] == (597010.0, 6615001.5) and f[0].label == '101' and len(f[0].coords) == 4
     assert f[0].attrs == {'||': 0, 'ROW': 1, 'NAME': 'Plot æ', 'AREA': 15.25}
-    assert f[1].attrs == {'||': 1, 'ROW': None, 'NAME': '', 'AREA': 15.5} and f[1].label == ''
+    assert f[1].attrs == {'||': 1, 'ROW': None, 'NAME': None, 'AREA': 15.5} and f[1].label == ''
     assert s.features(4)[0].label == 'AB1' and s.features(4)[0].attrs['LENGTH'] == 30.02
     assert s.features(5)[1].coords == [(597003.0, 6615004.0)] and s.features(5)[1].attrs == {}
     assert s.features(1)[0].coords == [(597000.5, 6615000.25)]
@@ -105,7 +105,7 @@ def test_convert_value():
     assert convert_value('3,0', 'System.Int32') == 3 and convert_value('x', 'System.Int32') == 'x'
     assert convert_value('1,25', 'System.Double') == 1.25 and convert_value('', 'System.Double') is None
     assert convert_value('True', 'System.Boolean') is True and convert_value('', 'System.Boolean') is None
-    assert convert_value('', 'System.String') == ''
+    assert convert_value('', 'System.String') is None and convert_value(' ', 'System.String') == ' '
 
 
 def test_stop_and_progress():
@@ -143,13 +143,14 @@ def test_check_reader_reports_match_and_differences(project):
     fake_dll = lambda d, p, ctx: read_session(as_fakes(SPEC, name=''), path=p)  # noqa: E731
     out = io.StringIO()
     assert cli.check_reader(args, {}, out, io.StringIO(), loaders=(fake_dll, native)) == 0
-    assert 'No differences' in out.getvalue() and '7 layers, 8 objects' in out.getvalue()
+    assert 'No differences.' in out.getvalue() and '7 layers, 8 objects' in out.getvalue()
+    assert 'Coordinates: all 8 objects match.' in out.getvalue()
     changed = [dict(s) for s in SPEC]
     changed[4] = dict(changed[4], name='Renamed_AB.shp')
     other = lambda d, p, ctx: read_session(as_fakes(changed, name=''), path=p)  # noqa: E731
     out = io.StringIO()
     assert cli.check_reader(args, {}, out, io.StringIO(), loaders=(other, native)) == 1
-    assert '1 difference(s)' in out.getvalue() and 'Renamed_AB.shp' in out.getvalue()
+    assert 'Layers: 1 difference(s)' in out.getvalue() and 'Renamed_AB.shp' in out.getvalue()
     out, err = io.StringIO(), io.StringIO()
     assert cli.main(['check-reader', '--project', str(tmp / 'missing.mgis2x')], out=out, err=err) == 2
 
@@ -165,3 +166,36 @@ def test_groups_with_brackets_and_missing_spaces():
     g = assign_groups(layers)
     assert [[l.index for l in v] for v in g.values()] == [[0, 1], [2, 3], [4, 5]]
     assert list(g) == ['25_trial_1', '24_diversityx', '25_trial']
+
+
+def test_column_types_with_assembly_names_and_measure_label():
+    from mgis2x_manager.formats.mgis2x_native import clean_type
+    assert clean_type('System.Int32, mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089') == 'System.Int32'
+    assert clean_type('Double') == 'System.Double' and clean_type('') == 'System.String'
+    spec = [{'name': 'T.shp', 'kind': 'polygon', 'objects': [{'coords': [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)]}],
+             'columns': [('AREA', 'System.Double, mscorlib, Version=4.0.0.0'), ('N', 'System.Int32, mscorlib')],
+             'rows': [['8.25', '3']]}]
+    s = read_native(build(spec))
+    assert [(c.name, c.dotnet_type) for c in s.layer(0).columns] == [('AREA', 'System.Double'), ('N', 'System.Int32')]
+    assert s.features(0)[0].attrs == {'AREA': 8.25, 'N': 3}
+
+
+def test_compare_readers_groups_the_patterns_seen_on_real_projects():
+    """DLLs on a PC with a decimal comma read '8.25' as 825; empty text vs no value; a label only one side has."""
+    from mgis2x_manager.model import Column, Feature, ProjectSession
+    from mgis2x_manager.ops.diff import compare_readers, format_comparison
+
+    def session(area, name, label, x):
+        s = ProjectSession(map_epsg=32632, layers=[Layer(0, 'F', 'F.shp', 'polygon', 2, [Column('AREA', 'System.Double')], 2)])
+        s.set_features(0, [Feature('polygon', [(x, 0.0), (1.0, 0.0), (1.0, 1.0)], {'AREA': area, 'NAME': name}, label),
+                           Feature('polygon', [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0)], {'AREA': 625.0, 'NAME': 'a'}, '')])
+        return s
+    same = compare_readers(session(8.25, None, 'L', 0.0), session(8.25, None, 'L', 0.0))
+    assert format_comparison(same, 'DLLs', 'built-in')[1] == 0
+    c = compare_readers(session(825.0, None, 'L', 0.0), session(8.25, '', '', 0.5))
+    assert c['columns']['AREA'] == {'count': 1, 'empty': 0, 'scaled': 1, 'example': ('F', 0, 825.0, 8.25), 'other': None}
+    assert c['columns']['NAME']['empty'] == 1 and c['coords']['count'] == 1 and c['labels']['count'] == 1
+    lines, bad = format_comparison(c, 'DLLs', 'built-in')
+    text = '\n'.join(lines)
+    assert bad == 4 and 'decimal point lost by one reader' in text and '1 empty cell vs no value' in text
+    assert 'Coordinates: 1 of 2 objects differ' in text and "DLLs 'L' | built-in ''" in text

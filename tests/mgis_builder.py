@@ -71,7 +71,8 @@ def layer(spec, folder_ids):
         if kind == 'label':
             out += w.enc_bytes(8, geolabel(o.get('label', ''), o['coords'][0]))
         elif kind == 'measure':
-            out += w.enc_bytes(9, w.enc_double(2, 12.5) + w.enc_bytes(3, geoline(o['coords'])))
+            out += w.enc_bytes(9, w.enc_bytes(1, geolabel(o.get('label', ''))) + w.enc_double(2, 12.5)
+                               + w.enc_bytes(3, geoline(o['coords'])))
         elif kind == 'helpline':
             out += w.enc_bytes(10, geoline(o['coords'], o.get('label')))
     if 'columns' in spec:
@@ -116,7 +117,7 @@ def as_fakes(layers, name='Season', epsg=32632):
                 objs.append(fakes.Geom('cGeolabel', []))
                 objs[-1].get_Position = (lambda c=o['coords'][0]: fakes.Pt(*c))
             else:
-                objs.append(fakes.Geom('cGeomeasure', []))
+                objs.append(fakes.Geom('cGeomeasure', [], o.get('label') or None))
         tbl = None
         if 'columns' in s:
             cols = s['columns']

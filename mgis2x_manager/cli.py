@@ -255,7 +255,7 @@ def _open(runner, loader, dll, path):
 
 def check_reader(args, settings, out, err, loaders=None) -> int:
     """Read one project with both readers and list every difference. 0 = identical."""
-    from .ops.diff import diff_sessions
+    from .ops.diff import compare_readers, format_comparison
     if not os.path.isfile(args.project):
         raise CliError(f'Project not found: {args.project}')
     dll = args.dll_dir or settings.get('mgis_dll') or default_dll_dir()
@@ -266,16 +266,13 @@ def check_reader(args, settings, out, err, loaders=None) -> int:
     b, tb = _open(runner, loaders[1], dll, args.project)
     for label, s, t in (('MiniGIS DLLs:   ', a, ta), ('Built-in reader:', b, tb)):
         print(f'{label} {len(s.layers)} layers, {sum(l.count for l in s.layers)} objects, opened in {t:.1f} s', file=out)
-    b.name = a.name  # the DLL reader takes the name from the project, the built-in one may fall back to the file name
-    diffs = diff_sessions(a, b, tol=args.tol, max_per_layer=3)
-    if not diffs:
-        print('No differences: layers, columns, coordinates, attribute values and labels all match.', file=out)
+    lines, bad = format_comparison(compare_readers(a, b, tol=args.tol), 'DLLs', 'built-in')
+    for line in lines:
+        print(line, file=out)
+    if not bad:
+        print('No differences.', file=out)
         return OK
-    print(f'{len(diffs)} difference(s):', file=out)
-    for d in diffs[:60]:
-        print(f'  {d}', file=out)
-    if len(diffs) > 60:
-        print(f'  ... and {len(diffs) - 60} more', file=out)
+    print(f'{bad} difference(s) in total. Copy everything above when reporting.', file=out)
     return FAILED
 
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.12.1+b1] - 2026-12-14
+
+- Fix three mismatches the operator's first check-reader run showed in the built-in reader, and make check-reader print a short grouped summary.
+  (`native-reader-fixes-v1`, patch, from 0.12.0+b1)
+
 ## [0.12.0+b1] - 2026-12-14
 
 - Read .mgis2x projects directly, without the MiniGIS DLLs or .NET, using the format description from the operator's inspection run; add a command that compares this reader with the DLL reader on a real project.

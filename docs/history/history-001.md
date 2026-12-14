@@ -354,3 +354,34 @@ Learnings:
 - [worked] Asking the vendor's own serialiser for its schema turned a proprietary-DLL dependency into a documented file format.
 
 ---
+## 2026-12-14 11:01 — native-reader-fixes-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Fix three mismatches the operator's first check-reader run showed in the built-in reader, and make check-reader print a short grouped summary.
+
+**Why:** The built-in project reader now agrees with the MiniGIS DLLs on the three points the first real comparison turned up: column types are named the same way, an empty cell counts as no value, and measures return their text. The comparison also showed that the DLLs misread decimal numbers on a PC that uses a decimal comma (a plot area of 8.25 came back as 825), which the built-in reader gets right. The check-reader command now prints a short summary with one example per kind of difference instead of hundreds of lines.
+
+**Files:**
+- `.patchpilot/changes/native-reader-fixes-v1.json`  `new` → `e076097d12674594`
+- `README.md`  `8d8f6b7cd6b2e469` → `64e5db998ae2bc31`
+- `docs/TROUBLESHOOTING.md`  `c0547703c6385b40` → `c53120bd7673a0ea`
+- `docs/VENDOR_API.md`  `4e9f26a7e4f99b5e` → `ce03cae2bbc70783`
+- `mgis2x_manager/cli.py`  `2547ab4f3be4ac18` → `73d2309ba3c7e72d`
+- `mgis2x_manager/formats/mgis2x_native.py`  `cdbcdc70d302f2aa` → `ca31b83ffd53fb0d`
+- `mgis2x_manager/ops/diff.py`  `44c5a28cc63be74e` → `63bd68bbc3c70476`
+- `tests/mgis_builder.py`  `810cc71060387a6d` → `a1bfee722bc487be`
+- `tests/test_native_reader.py`  `ef0f1cbbe3968df4` → `57d968ec37be6858`
+- `pyproject.toml`  `0.12.0+b1` → `0.12.1+b1`
+
+**Tests:** 110/110 tests · 110 passed, 6 skipped in 0.43s
+
+**Notes:**
+
+From the operator's check-reader output on a 157-layer project (20,759 objects; layers and counts matched). formats/mgis2x_native.py: clean_type keeps the type name before the first comma (file stores assembly-qualified names); convert_value returns None for an empty cell in every column type; measure objects return their label text. ops/diff.py: compare_readers and format_comparison group differences (layers, coordinates, labels, per attribute column with counts for 'empty vs no value' and 'decimal point lost', one example each); cli check-reader uses them. Docs: VENDOR_API.md section on the first comparison, TROUBLESHOOTING entry for the decimal misread. Still unexplained: positions of label-layer objects differed between the readers; the new output prints both values so the next run shows which side is off. The DLL reader's decimal misread is not fixed here (it is inside the vendor DLL's use of the PC's regional settings); the plan is to make the built-in reader the default once the next run confirms it.
+
+Learnings:
+- [mistake] The first check-reader printed every difference as a full line; a 157-layer project produced 461 lines and the report cut off after 60. A comparison tool should group differences by kind and show one example each.
+- [note] MiniGIS stores decimals with a point; its DLLs parse them with the PC's regional settings, so on a decimal-comma PC 8.25 is read as 825.
+
+---
