@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.15.0+b1] - 2026-12-14
+
+- Experiment builder: starter designs, saved designs, and MiniGIS pattern files in and out.
+  (`experiment-builder-presets-v1`, minor, from 0.14.0+b1)
+
 ## [0.14.0+b1] - 2026-12-14
 
 - Experiment builder: plot data from the clipboard or a delimited file, including files that carry plot and gap sizes.

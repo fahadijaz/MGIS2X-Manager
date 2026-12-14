@@ -467,3 +467,25 @@ Project orientation: see `docs/status.md`.
 New ops/experiment_import.py and tests. Same matching rules as MiniGIS: clipboard lines reversed so the top line is the top row; row-and-column files set the grid size from the highest numbers, give every other column to the plot as text, and plots the file does not mention are removed, then '||' is renumbered. Dimension lists become ops.experiment.Overrides; base widths default to 0 when widths are given. Differences from MiniGIS, all deliberate: clipboard lines of unequal length are padded (MiniGIS flattens the cells and shifts every later plot); dimension values are compared as numbers, so 150 and 150.0 agree; a non-numeric row or column is an error with its line number instead of a silent failure; a row or column with no dimension value is an error; a UTF-8 byte order mark is ignored. Not done: MiniGIS's 'import with coordinates' assignment (not offered in the experiment editor), the import preview dialog of the Haldrup pattern, user-defined import patterns on disk and the pattern editor. The name used when an imported column clashes with a typed column is '<name>_1'; MiniGIS's exact suffix is unknown and should be checked on a real import.
 
 ---
+## 2026-12-14 12:57 — experiment-builder-presets-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Experiment builder: starter designs, saved designs, and MiniGIS pattern files in and out.
+
+**Why:** The experiment builder now has designs to start from: eleven starter designs in categories (small-plot yield trials, mixed plot sizes, machine-width trials, demonstration, maintenance, spray trials), and designs, width and length patterns and machines can be saved under a name for all projects. Pattern files from MiniGIS can be read and written, so existing patterns can be brought across. Still without a screen.
+
+**Files:**
+- `.patchpilot/changes/experiment-builder-presets-v1.json`  `new` → `2deba1494e0e0538`
+- `mgis2x_manager/ops/experiment_presets.py`  `new` → `daecaced0528f4fd`
+- `tests/test_experiment_presets.py`  `new` → `bccef07d8aa9021d`
+- `docs/architecture.md`  `7cd67f40bbe76da6` → `0fd99b157c70673d`
+- `pyproject.toml`  `0.14.0+b1` → `0.15.0+b1`
+
+**Tests:** 154/154 tests · 154 passed, 1 skipped in 0.44s
+
+**Notes:**
+
+New ops/experiment_presets.py and tests. MiniGIS ships only one experiment pattern (Default) and one machine, so the starter designs are our own; every one builds and passes the machine width check (tested). Saved designs live in settings under experiment_presets, value patterns under experiment_value_patterns[kind], machines under experiment_machines; reading is tolerant of damaged entries. A saved design replaces the starter design of the same name (case ignored) until it is deleted. The XML layout (ArrayOfExperimentPattern / ExperimentPattern with elements named after the MiniGIS properties, ArrayOfValuesPattern, ArrayOfMachinePattern, xsi:nil for missing patterns) follows what .NET's XmlSerializer writes for those classes; it has NOT been checked against a real file, because the operator's PC had none. Check with a real experiment_patterns.xml as soon as one is available. MiniGIS's older pattern format (parcel_pattern.xml) is not read.
+
+---

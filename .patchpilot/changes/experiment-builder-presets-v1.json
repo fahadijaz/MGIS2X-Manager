@@ -1,0 +1,23 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "experiment-builder-presets-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Experiment builder: starter designs, saved designs, and MiniGIS pattern files in and out.",
+  "commit": {
+    "message": "The experiment builder now has designs to start from: eleven starter designs in categories (small-plot yield trials, mixed plot sizes, machine-width trials, demonstration, maintenance, spray trials), and designs, width and length patterns and machines can be saved under a name for all projects. Pattern files from MiniGIS can be read and written, so existing patterns can be brought across. Still without a screen."
+  },
+  "devlog_note": "New ops/experiment_presets.py and tests. MiniGIS ships only one experiment pattern (Default) and one machine, so the starter designs are our own; every one builds and passes the machine width check (tested). Saved designs live in settings under experiment_presets, value patterns under experiment_value_patterns[kind], machines under experiment_machines; reading is tolerant of damaged entries. A saved design replaces the starter design of the same name (case ignored) until it is deleted. The XML layout (ArrayOfExperimentPattern / ExperimentPattern with elements named after the MiniGIS properties, ArrayOfValuesPattern, ArrayOfMachinePattern, xsi:nil for missing patterns) follows what .NET's XmlSerializer writes for those classes; it has NOT been checked against a real file, because the operator's PC had none. Check with a real experiment_patterns.xml as soon as one is available. MiniGIS's older pattern format (parcel_pattern.xml) is not read.",
+  "files": [
+    "mgis2x_manager/ops/experiment_presets.py",
+    "tests/test_experiment_presets.py",
+    "docs/architecture.md",
+    ".patchpilot/changes/experiment-builder-presets-v1.json"
+  ],
+  "created": "2026-12-14T12:57:21Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "154 passed, 1 skipped in 0.44s"
+  }
+}
