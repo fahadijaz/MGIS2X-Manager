@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.17.0+b1] - 2026-12-14
+
+- Experiment builder: export a built experiment to GeoJSON and Shapefile; sizes typed as text.
+  (`experiment-builder-export-v1`, minor, from 0.16.0+b1)
+
 ## [0.16.0+b1] - 2026-12-14
 
 - Experiment builder: place a built experiment on the map, pivot it around a corner, align it to one or two drawn lines.

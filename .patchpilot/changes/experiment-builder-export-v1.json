@@ -1,0 +1,24 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "experiment-builder-export-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Experiment builder: export a built experiment to GeoJSON and Shapefile; sizes typed as text.",
+  "commit": {
+    "message": "A built experiment can now be written to files: the plots as <name>, the guidance and maintenance lines as <name>_AB and the lane points of a spray experiment as <name>_AB_points, as GeoJSON, Shapefile or both, optionally converted to another coordinate system. Plot attributes (row, column, name, area and any imported data) go with the plots. A size can now be given as text: one number, or a repeating sequence such as \"8 4\" or \"3x1.5 6\"."
+  },
+  "devlog_note": "New ops/experiment_export.py (ExperimentExportOptions, experiment_layers, planned_files, run_experiment_export as a job) reusing the existing GeoJSON and Shapefile writers; ops/experiment.py gained values_from_text() and values_to_text(). In size text a comma is always a decimal comma; values are separated by spaces or semicolons. Layer names follow MiniGIS (<name>.shp, <name>_AB.shp); MiniGIS keeps lane points inside the line layer, files cannot mix geometry types so they get their own layer. Without an EPSG the Shapefile has no .prj and the job warns.",
+  "files": [
+    "mgis2x_manager/ops/experiment_export.py",
+    "tests/test_experiment_export.py",
+    "mgis2x_manager/ops/experiment.py",
+    "docs/architecture.md",
+    ".patchpilot/changes/experiment-builder-export-v1.json"
+  ],
+  "created": "2026-12-14T13:05:38Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "196 passed in 0.82s"
+  }
+}

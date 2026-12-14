@@ -588,3 +588,57 @@ def grid_size(exp: Experiment) -> tuple:
     width = sum(d.parcel_widths[:p.cols]) + sum(d.base_widths[:p.cols - 1])
     height = sum(d.parcel_lengths[:p.rows]) + sum(d.way_widths[:p.rows - 1])
     return (width, height)
+
+
+# ---------------------------------------------------------------------------
+# Sizes as text
+# ---------------------------------------------------------------------------
+
+def _to_number(text: str) -> float:
+    try:
+        return float(text.replace(',', '.'))
+    except ValueError:
+        raise ExperimentError(f'"{text}" is not a number.') from None
+
+
+def values_from_text(text: str, name: str = ''):
+    """A size typed by the user: one number, or a repeating sequence.
+
+    ``"1.5"`` or ``"1,5"`` is a fixed size (returned as a float). Several
+    values separated by spaces or semicolons are a pattern that repeats:
+    ``"8 4"`` alternates 8 and 4, ``"3x1.5 6"`` is three times 1.5 then 6
+    (returned as a :class:`ValuesPattern`). A comma is always a decimal
+    comma, never a separator.
+    """
+    parts = [p for p in (text or '').replace(';', ' ').split() if p]
+    if not parts:
+        raise ExperimentError('Type a size in metres.')
+    pairs = []
+    for part in parts:
+        count, value = '1', part
+        low = part.lower()
+        if 'x' in low:
+            count, value = low.split('x', 1)
+        try:
+            n = int(count)
+        except ValueError:
+            raise ExperimentError(f'"{part}": write a repeat as 3x1.5.') from None
+        if n < 1:
+            raise ExperimentError(f'"{part}": the count must be at least 1.')
+        v = _to_number(value)
+        if v < 0:
+            raise ExperimentError(f'"{part}": sizes cannot be negative.')
+        pairs.append(CountAndValue(n, v))
+    if len(pairs) == 1 and pairs[0].count == 1:
+        return pairs[0].value
+    return ValuesPattern(name or values_to_text(ValuesPattern('', pairs)), pairs)
+
+
+def values_to_text(value) -> str:
+    """The text form of a fixed size or a :class:`ValuesPattern`."""
+    def num(v):
+        return f'{v:g}'
+    if isinstance(value, ValuesPattern):
+        return ' '.join(num(cv.value) if cv.count == 1 else f'{cv.count}x{num(cv.value)}'
+                        for cv in value.counts_and_values)
+    return num(float(value))

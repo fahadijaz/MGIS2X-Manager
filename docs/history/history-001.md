@@ -511,3 +511,26 @@ Project orientation: see `docs/status.md`.
 New ops/experiment_place.py and tests; ops/experiment.py gained Experiment.angle, translate(), grid_size(), and rotate() now also moves the origin and adds to the angle. Angles are degrees counter-clockwise, 0 = rows run west to east. In MiniGIS the builder always creates the grid north-up at the screen centre and the user rotates it on the map afterwards; aligning to lines is new. With two lines that are not at a right angle the grid follows the first line and Alignment.skew reports the difference. Work in the map's projected CRS (metres); nothing here reprojects. MiniGIS stores a layer's rotation as cLayer.LayerAngle (field 31); its sign convention is unknown and matters only once experiments are written into .mgis2x.
 
 ---
+## 2026-12-14 13:05 — experiment-builder-export-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Experiment builder: export a built experiment to GeoJSON and Shapefile; sizes typed as text.
+
+**Why:** A built experiment can now be written to files: the plots as <name>, the guidance and maintenance lines as <name>_AB and the lane points of a spray experiment as <name>_AB_points, as GeoJSON, Shapefile or both, optionally converted to another coordinate system. Plot attributes (row, column, name, area and any imported data) go with the plots. A size can now be given as text: one number, or a repeating sequence such as "8 4" or "3x1.5 6".
+
+**Files:**
+- `.patchpilot/changes/experiment-builder-export-v1.json`  `new` → `db88ae781527b0ea`
+- `mgis2x_manager/ops/experiment_export.py`  `new` → `fae7971a830b33f8`
+- `tests/test_experiment_export.py`  `new` → `61ae010e65294921`
+- `mgis2x_manager/ops/experiment.py`  `87172c6d1f2641c9` → `fcd126a4a7bfa609`
+- `docs/architecture.md`  `0fd99b157c70673d` → `6c232040e71b4bc0`
+- `pyproject.toml`  `0.16.0+b1` → `0.17.0+b1`
+
+**Tests:** 196/196 tests · 196 passed in 0.82s
+
+**Notes:**
+
+New ops/experiment_export.py (ExperimentExportOptions, experiment_layers, planned_files, run_experiment_export as a job) reusing the existing GeoJSON and Shapefile writers; ops/experiment.py gained values_from_text() and values_to_text(). In size text a comma is always a decimal comma; values are separated by spaces or semicolons. Layer names follow MiniGIS (<name>.shp, <name>_AB.shp); MiniGIS keeps lane points inside the line layer, files cannot mix geometry types so they get their own layer. Without an EPSG the Shapefile has no .prj and the job warns.
+
+---
