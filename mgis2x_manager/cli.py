@@ -9,6 +9,9 @@ here and never imports Flet::
     mgis2x-manager report  --project P --out DIR [--format html|md]
     mgis2x-manager add-trial --project P --trial T.trial.json [--out NEW.mgis2x]
                            (a trial from the field planner into a NEW copy of the project)
+    mgis2x-manager compare-exports --ours PATH... --minigis PATH... [--out REPORT.md]
+                           (our files against MiniGIS's: projects, GeoJSON, KML, shapefiles,
+                           WINTERSTEIGER zip, Trimble AgGPS folder; says what to change)
     mgis2x-manager doctor  (checks that this PC can read MiniGIS projects)
     mgis2x-manager check-reader --project P  (compares the built-in reader with the MiniGIS DLLs)
 
@@ -110,6 +113,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--project', required=True, help='the .mgis2x file (only read)')
     p.add_argument('--trial', required=True, help='the trial file saved by the planner ("Trial file for MiniGIS")')
     p.add_argument('--out', default='', help='the new .mgis2x file (default: "<project> with <trial>.mgis2x" beside the project)')
+
+    p = sub.add_parser('compare-exports', help="compare our files with MiniGIS's and list what to change in ours")
+    p.add_argument('--ours', nargs='+', required=True, metavar='PATH',
+                   help='files, folders or zips made by the planner or by this program')
+    p.add_argument('--minigis', nargs='+', required=True, metavar='PATH',
+                   help='the same trial or layers as files, folders or zips made by MiniGIS')
+    p.add_argument('--out', metavar='FILE', help='also save the report (Markdown; .json for the raw list)')
+    p.add_argument('--tol', type=float, default=0.01, help='positions closer than this are the same, in metres (default 0.01)')
+    p.add_argument('--match', type=float, default=0.75,
+                   help='how far apart two shapes may be and still be taken as the same shape, in metres (default 0.75)')
+    p.add_argument('--layer', default='', help='only layers and files whose name holds all these words')
+    p.add_argument('--pair', action='append', default=[], metavar='OURS=MINIGIS',
+                   help='compare these two layers with each other (part of a name each); repeatable')
+    p.add_argument('--json', action='store_true', help='print the raw list instead of the report')
 
     sub.add_parser('doctor', help='check that this PC can read MiniGIS projects')
 
@@ -288,6 +305,36 @@ def check_reader(args, settings, out, err, loaders=None) -> int:
     return FAILED
 
 
+def compare_exports(args, out, err) -> int:
+    """Our files against MiniGIS's. 0 = nothing to fix or check, 1 = differences, 2 = could not compare."""
+    from .ops.export_compare import CompareError, compare, format_report, to_json
+    forced = []
+    for item in args.pair:
+        if '=' not in item:
+            print(f'Error: --pair takes OURS=MINIGIS, got {item!r}', file=err)
+            return USAGE_ERROR
+        forced.append(tuple(part.strip() for part in item.split('=', 1)))
+    try:
+        c = compare(args.ours, args.minigis, tol=args.tol, radius=args.match, words=args.layer, forced=forced)
+    except CompareError as ex:
+        print(f'Error: {ex}', file=err)
+        return USAGE_ERROR
+    report = format_report(c, ', '.join(args.ours), ', '.join(args.minigis))
+    if args.json:
+        json.dump(to_json(c), out, ensure_ascii=False, indent=1)
+        print(file=out)
+    else:
+        print(report, file=out)
+    if args.out:
+        with open(args.out, 'w', encoding='utf-8') as f:
+            if args.out.lower().endswith('.json'):
+                json.dump(to_json(c), f, ensure_ascii=False, indent=1)
+            else:
+                f.write(report)
+        print(f'Saved {args.out}', file=err)
+    return FAILED if c.differences else OK
+
+
 def main(argv=None, loader=None, out=None, err=None) -> int:
     """Run one command. ``loader(dll_dir, path, ctx) -> ProjectSession`` (tests pass a fake)."""
     out = out or sys.stdout
@@ -312,6 +359,8 @@ def main(argv=None, loader=None, out=None, err=None) -> int:
         for n in done['notes']:
             print(f'Check: {n}', file=out)
         return OK
+    if args.command == 'compare-exports':
+        return compare_exports(args, out, err)
     if args.command == 'check-reader':
         try:
             return check_reader(args, settings, out, err)

@@ -627,3 +627,31 @@ Project orientation: see `docs/status.md`.
 First code that writes .mgis2x. formats/mgis2x_write.py copies the source byte for byte and inserts two layers, the experiment name (map field 6) and a folder entry (project field 20) where MiniGIS's AddExperiment puts them (index 3 when the first folder is the special one, else 0). Column type names and the decimal sign are copied from the project's own tables because MiniGIS writes and reads decimals with the PC's culture; with no decimal to copy, non-whole floats are left empty. Coordinate system fields 32/33 are copied from an existing layer. ExperimentPattern (38) is not written. Whether MiniGIS opens the result is unverified (Q4).
 
 ---
+## 2026-12-14 20:22 — compare-exports-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** New command compare-exports: our export files against the same made by MiniGIS, with a list of what to change in ours.
+
+**Why:** New command compare-exports: give it the files our tools wrote and the same trial or layers as MiniGIS wrote them, and it lists every difference and what to change in our exports. It reads MiniGIS projects, GeoJSON, KML, shapefiles, the WINTERSTEIGER zip and the Trimble AgGPS folder, as files, folders or zips. Shapes are paired by where they lie, so another order or a constant offset is reported once. Tried on made-up files only; the real comparison needs files made in MiniGIS.
+
+**Files:**
+- `.patchpilot/changes/compare-exports-v1.json`  `new` → `0b3452f756e53938`
+- `mgis2x_manager/ops/export_compare.py`  `new` → `65137bb5fe420d23`
+- `mgis2x_manager/cli.py`  `f599eb4e2f0049e6` → `e47cffe390dfef21`
+- `tests/export_files.py`  `new` → `7ba39ba27a2f4a62`
+- `tests/test_export_compare.py`  `new` → `5f5e45a7708548ac`
+- `README.md`  `d72cf4c295020444` → `d5b4b5def724f2f3`
+- `docs/architecture.md`  `b69669c70b7997b1` → `8e554b211119acbe`
+- `pyproject.toml`  `0.19.0+b1` → `0.20.0+b1`
+
+**Tests:** 188/188 tests · 188 passed, 1 skipped in 0.57s
+
+**Notes:**
+
+ops/export_compare.py is self-contained: own stdlib readers for .shp/.dbf (keeps raw field types, widths, ring closure and direction, sidecars), GeoJSON, KML, and a wire-level census of .mgis2x layers (layer scalar fields, per-shape scalar fields with value counts, table name, raw column types, decimal sign) plus project and map level fields. Layers pair by name key (dates, part numbers and utm/lonlat tails removed; exact name for projects and AgGPS) then by distance under 500 m; shapes pair by nearest centre within --match after a common offset is removed. Findings carry level fix/check/note and advice; rules per format detail are in _fact_rule. Machine layouts: AgGPS paths are normalised (<client>/<farm>/<field>, <position>.pos, <work to do>/) and compared as sets; zips with the same name key are compared on member names and packing. pyproj is only used when one side is metres and the other degrees. Identical project layers are counted in a note, not listed. tests/export_files.py writes shapefiles independently of the program's writers. Verified: 15 new tests; by hand, the planner's real export functions run under node (GeoJSON, KML, Shapefile, WINTERSTEIGER zip, AgGPS folder, trial file through add-trial) compared with themselves give no differences, and against a copy placed 30 cm east give exactly one offset finding per layer. Not verified: anything against a file made by MiniGIS; field names beyond those in docs/VENDOR_API.md are shown by number only. No guess is made about which unknown layer fields matter: all are listed.
+
+Learnings:
+- [note] Counting decimals of coordinates from parsed binary doubles gives noise (a round coordinate reads as 0 decimals); only text formats are compared on decimals, and only when ours is coarser than a millimetre.
+
+---

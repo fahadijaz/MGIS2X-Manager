@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.0+b1] - 2026-12-14
+
+- New command compare-exports: our export files against the same made by MiniGIS, with a list of what to change in ours.
+  (`compare-exports-v1`, minor, from 0.19.0+b1)
+
 ## [0.19.0+b1] - 2026-12-14
 
 - Write a trial from the field planner into a new copy of a MiniGIS project
