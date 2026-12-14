@@ -489,3 +489,25 @@ Project orientation: see `docs/status.md`.
 New ops/experiment_presets.py and tests. MiniGIS ships only one experiment pattern (Default) and one machine, so the starter designs are our own; every one builds and passes the machine width check (tested). Saved designs live in settings under experiment_presets, value patterns under experiment_value_patterns[kind], machines under experiment_machines; reading is tolerant of damaged entries. A saved design replaces the starter design of the same name (case ignored) until it is deleted. The XML layout (ArrayOfExperimentPattern / ExperimentPattern with elements named after the MiniGIS properties, ArrayOfValuesPattern, ArrayOfMachinePattern, xsi:nil for missing patterns) follows what .NET's XmlSerializer writes for those classes; it has NOT been checked against a real file, because the operator's PC had none. Check with a real experiment_patterns.xml as soon as one is available. MiniGIS's older pattern format (parcel_pattern.xml) is not read.
 
 ---
+## 2026-12-14 12:57 — experiment-builder-placement-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Experiment builder: place a built experiment on the map, pivot it around a corner, align it to one or two drawn lines.
+
+**Why:** A built experiment can now be placed: any of its four corners goes to a chosen point at a chosen angle, it can be turned around any corner, one edge can be laid along a drawn line (with a start point, a sideways distance and either side of the line), and a corner can be put exactly where two drawn lines cross, with the rows along the first line. Plot attributes, areas and line lengths are unchanged by placing. Still calculation only; the map view will call this.
+
+**Files:**
+- `.patchpilot/changes/experiment-builder-placement-v1.json`  `new` → `22141f91ec35e9bb`
+- `mgis2x_manager/ops/experiment_place.py`  `new` → `44360b0519b97d23`
+- `tests/test_experiment_place.py`  `new` → `4cf2e979c6d15312`
+- `mgis2x_manager/ops/experiment.py`  `b7dc53113817471c` → `87172c6d1f2641c9`
+- `pyproject.toml`  `0.15.0+b1` → `0.16.0+b1`
+
+**Tests:** 154/154 tests · 154 passed, 1 skipped in 0.44s
+
+**Notes:**
+
+New ops/experiment_place.py and tests; ops/experiment.py gained Experiment.angle, translate(), grid_size(), and rotate() now also moves the origin and adds to the angle. Angles are degrees counter-clockwise, 0 = rows run west to east. In MiniGIS the builder always creates the grid north-up at the screen centre and the user rotates it on the map afterwards; aligning to lines is new. With two lines that are not at a right angle the grid follows the first line and Alignment.skew reports the difference. Work in the map's projected CRS (metres); nothing here reprojects. MiniGIS stores a layer's rotation as cLayer.LayerAngle (field 31); its sign convention is unknown and matters only once experiments are written into .mgis2x.
+
+---

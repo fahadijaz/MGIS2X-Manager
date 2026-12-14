@@ -1,0 +1,23 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "experiment-builder-placement-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Experiment builder: place a built experiment on the map, pivot it around a corner, align it to one or two drawn lines.",
+  "commit": {
+    "message": "A built experiment can now be placed: any of its four corners goes to a chosen point at a chosen angle, it can be turned around any corner, one edge can be laid along a drawn line (with a start point, a sideways distance and either side of the line), and a corner can be put exactly where two drawn lines cross, with the rows along the first line. Plot attributes, areas and line lengths are unchanged by placing. Still calculation only; the map view will call this."
+  },
+  "devlog_note": "New ops/experiment_place.py and tests; ops/experiment.py gained Experiment.angle, translate(), grid_size(), and rotate() now also moves the origin and adds to the angle. Angles are degrees counter-clockwise, 0 = rows run west to east. In MiniGIS the builder always creates the grid north-up at the screen centre and the user rotates it on the map afterwards; aligning to lines is new. With two lines that are not at a right angle the grid follows the first line and Alignment.skew reports the difference. Work in the map's projected CRS (metres); nothing here reprojects. MiniGIS stores a layer's rotation as cLayer.LayerAngle (field 31); its sign convention is unknown and matters only once experiments are written into .mgis2x.",
+  "files": [
+    "mgis2x_manager/ops/experiment_place.py",
+    "tests/test_experiment_place.py",
+    "mgis2x_manager/ops/experiment.py",
+    ".patchpilot/changes/experiment-builder-placement-v1.json"
+  ],
+  "created": "2026-12-14T12:57:22Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "154 passed, 1 skipped in 0.44s"
+  }
+}

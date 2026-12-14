@@ -195,6 +195,7 @@ class Experiment:
     line_types: list = field(default_factory=list)  # one LINE_* per line
     point_widths: list = field(default_factory=list)
     parcel_color: tuple = COLOR_PARCEL
+    angle: float = 0.0    # degrees counter-clockwise the grid has been turned
 
     @property
     def extent(self) -> tuple:
@@ -565,4 +566,25 @@ def rotate(exp: Experiment, angle_deg: float, pivot=None) -> Experiment:
 
     return replace(exp, parcels=moved(exp.parcels), lines=moved(exp.lines),
                    points=moved(exp.points), line_types=list(exp.line_types),
-                   point_widths=list(exp.point_widths))
+                   point_widths=list(exp.point_widths), origin=turn(exp.origin),
+                   angle=exp.angle + angle_deg)
+
+
+def translate(exp: Experiment, dx: float, dy: float) -> Experiment:
+    """A copy moved by (dx, dy)."""
+    def moved(feats):
+        return [replace(f, coords=[(p[0] + dx, p[1] + dy) for p in f.coords],
+                        attrs=dict(f.attrs)) for f in feats]
+
+    return replace(exp, parcels=moved(exp.parcels), lines=moved(exp.lines),
+                   points=moved(exp.points), line_types=list(exp.line_types),
+                   point_widths=list(exp.point_widths),
+                   origin=(exp.origin[0] + dx, exp.origin[1] + dy))
+
+
+def grid_size(exp: Experiment) -> tuple:
+    """(width, height) of the plot grid itself, without lines, before turning."""
+    d, p = exp.dimensions, exp.pattern
+    width = sum(d.parcel_widths[:p.cols]) + sum(d.base_widths[:p.cols - 1])
+    height = sum(d.parcel_lengths[:p.rows]) + sum(d.way_widths[:p.rows - 1])
+    return (width, height)

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.16.0+b1] - 2026-12-14
+
+- Experiment builder: place a built experiment on the map, pivot it around a corner, align it to one or two drawn lines.
+  (`experiment-builder-placement-v1`, minor, from 0.15.0+b1)
+
 ## [0.15.0+b1] - 2026-12-14
 
 - Experiment builder: starter designs, saved designs, and MiniGIS pattern files in and out.
