@@ -40,3 +40,11 @@ The inspection showed a .mgis2x is one self-contained protobuf message and yield
 
 ---
 
+## D6 — Experiment builder lives in this app, built from a behaviour spec
+
+*2026-12-14*
+
+The operator chose to build the replacement for MiniGIS's parcel experiment editor into MGIS2X Manager instead of a separate web app, including spray experiments and every other feature of the original. The logic is written from a written spec of the original's behaviour; no vendor code is copied. Where the original has defects (division by zero with 0 sections, silent failures, PC-dependent date format) the builder fixes them and the change history lists each difference.
+
+---
+

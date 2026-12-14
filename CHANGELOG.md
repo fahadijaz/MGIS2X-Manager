@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.13.0+b1] - 2026-12-14
+
+- Experiment builder core: plot grids, AB lines, maintenance lines and spray experiments from a pattern, as tested plain-Python logic.
+  (`experiment-builder-core-v1`, minor, from 0.12.2+b1)
+
 ## [0.12.2+b1] - 2026-12-14
 
 - The app window and the command line read projects with the built-in reader by default; the MiniGIS DLLs become an option in Settings.

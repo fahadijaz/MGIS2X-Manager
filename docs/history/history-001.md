@@ -423,3 +423,25 @@ Learnings:
 - [correction] The operator could not find Export in the web page: it only appeared after ticking a layer. Keep the main action visible from the start.
 
 ---
+## 2026-12-14 12:42 — experiment-builder-core-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Experiment builder core: plot grids, AB lines, maintenance lines and spray experiments from a pattern, as tested plain-Python logic.
+
+**Why:** First part of the experiment builder, the replacement for MiniGIS's "Editor parcel experiment". The app can now work out a whole plot experiment from a pattern: the plot rectangles with their attribute rows, the AB lines for ways and alleys, maintenance lines, machine widths with sections, value patterns for widths and lengths, and spray experiments with their lane. Nothing is visible in the app yet: this is the calculation only, with tests; the screen, data import and saving follow.
+
+**Files:**
+- `.patchpilot/changes/experiment-builder-core-v1.json`  `new` → `2f29e992249587a5`
+- `mgis2x_manager/ops/experiment.py`  `new` → `b7dc53113817471c`
+- `tests/test_experiment.py`  `new` → `593dedc4130ac0aa`
+- `docs/architecture.md`  `1716dcca653c3de4` → `a0048cf16b2c5512`
+- `pyproject.toml`  `0.12.2+b1` → `0.13.0+b1`
+
+**Tests:** 131/131 tests · 131 passed, 1 skipped in 0.46s
+
+**Notes:**
+
+New ops/experiment.py and tests/test_experiment.py, written from a behaviour spec of MiniGIS V2's parcel experiment editor (program files of April 2023), not from vendor code. Kept the same: value-list sizes (rows+1 for lengths and ways), plot ring order, attribute columns and feature ids (2100, 1101-1104), layer roles (1 lines, 2 parcel, 4 irrigation), colours, line naming with zero-based zero-padded numbers, the machine rules (one alley per pass with sections > 1, floor(width/machine) alleys per plot with one section, way lines ending at the centre of an incomplete last pass), maintenance line filter, spray lane and its points. Deliberate differences: section count 0 is refused (MiniGIS divides by zero); a chosen but missing pattern is an error instead of a stale preview; maintenance alley lines end at the real top of the grid (MiniGIS uses the pattern value after the last row); DATE and TIME use a fixed format (dd.mm.yyyy, HH:MM) instead of the PC's; line names default to English (Alley, Way, Maintenance) and are options, MiniGIS uses its interface language. Not verified against a project made by MiniGIS itself: the operator still has to supply one. Work is on the branch experiment-builder at the operator's request; main is untouched. Next: pattern XML files compatible with MiniGIS, clipboard and file import, the builder screen with preview, export, then writing experiments into .mgis2x.
+
+---

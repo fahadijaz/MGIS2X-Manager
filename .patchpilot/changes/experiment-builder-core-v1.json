@@ -1,0 +1,34 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "experiment-builder-core-v1",
+  "author": "Claude Fable 5.2",
+  "description": "Experiment builder core: plot grids, AB lines, maintenance lines and spray experiments from a pattern, as tested plain-Python logic.",
+  "commit": {
+    "message": "First part of the experiment builder, the replacement for MiniGIS's \"Editor parcel experiment\". The app can now work out a whole plot experiment from a pattern: the plot rectangles with their attribute rows, the AB lines for ways and alleys, maintenance lines, machine widths with sections, value patterns for widths and lengths, and spray experiments with their lane. Nothing is visible in the app yet: this is the calculation only, with tests; the screen, data import and saving follow."
+  },
+  "devlog_note": "New ops/experiment.py and tests/test_experiment.py, written from a behaviour spec of MiniGIS V2's parcel experiment editor (program files of April 2023), not from vendor code. Kept the same: value-list sizes (rows+1 for lengths and ways), plot ring order, attribute columns and feature ids (2100, 1101-1104), layer roles (1 lines, 2 parcel, 4 irrigation), colours, line naming with zero-based zero-padded numbers, the machine rules (one alley per pass with sections > 1, floor(width/machine) alleys per plot with one section, way lines ending at the centre of an incomplete last pass), maintenance line filter, spray lane and its points. Deliberate differences: section count 0 is refused (MiniGIS divides by zero); a chosen but missing pattern is an error instead of a stale preview; maintenance alley lines end at the real top of the grid (MiniGIS uses the pattern value after the last row); DATE and TIME use a fixed format (dd.mm.yyyy, HH:MM) instead of the PC's; line names default to English (Alley, Way, Maintenance) and are options, MiniGIS uses its interface language. Not verified against a project made by MiniGIS itself: the operator still has to supply one. Work is on the branch experiment-builder at the operator's request; main is untouched. Next: pattern XML files compatible with MiniGIS, clipboard and file import, the builder screen with preview, export, then writing experiments into .mgis2x.",
+  "decision": {
+    "title": "Experiment builder lives in this app, built from a behaviour spec",
+    "body": "The operator chose to build the replacement for MiniGIS's parcel experiment editor into MGIS2X Manager instead of a separate web app, including spray experiments and every other feature of the original. The logic is written from a written spec of the original's behaviour; no vendor code is copied. Where the original has defects (division by zero with 0 sections, silent failures, PC-dependent date format) the builder fixes them and the change history lists each difference."
+  },
+  "bootstrap_sections": {
+    "Project state": "v0.1 and milestones M1-M4 of docs/SPEC_v0.2.md are on main, plus three M5 items (project report, export presets, command line), a run.bat launcher, a portable no-Python build, and a built-in .mgis2x reader that needs no DLLs or .NET, which is the default everywhere; the MiniGIS DLLs are an option in Settings. In progress on the branch experiment-builder (not on main until the operator says so): an experiment builder that replaces MiniGIS's \"Editor parcel experiment\". Done there: the calculation core (ops/experiment.py: plots, AB lines, maintenance lines, machines, value patterns, spray experiments) with tests. Next on that branch, in order: pattern files compatible with MiniGIS's XML, clipboard and file import of plot data, the builder screen with live preview, export of a built experiment, then writing experiments into .mgis2x (needs the still-open Q4: does MiniGIS open a file we changed). Waiting on the operator: one small experiment made in MiniGIS with known settings, to compare coordinates; screenshots of the Machine, Maintenance ways and Import/Export tabs and of the value pattern editor; the pattern XML files from ProgramData if they exist. Earlier open items stand: try the app window after the reader switch, the web version with a real project and one My Maps import. After the builder: rename (names CSV, then Save As as a wire-level edit), remaining M5 items, rebuild."
+  },
+  "files": [
+    "mgis2x_manager/ops/experiment.py",
+    "tests/test_experiment.py",
+    "docs/architecture.md",
+    ".patchpilot/changes/experiment-builder-core-v1.json"
+  ],
+  "tests_author": {
+    "summary": "131 passed, 1 skipped",
+    "skipped_reason": "Flet is not installed in the Linux workspace, so the UI tests skip; Windows CI runs them"
+  },
+  "created": "2026-12-14T12:42:47Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "131 passed, 1 skipped in 0.46s"
+  }
+}
