@@ -11,7 +11,7 @@ here and never imports Flet::
     mgis2x-manager check-reader --project P  (compares the built-in reader with the MiniGIS DLLs)
 
 Projects are read with the MiniGIS DLLs when their folder is set and .NET
-works, otherwise with the built-in reader, which needs neither;
+works AND Settings say to use them, otherwise with the built-in reader;
 --reader dll|native forces one.
 
 Filters: --name "vollebekk -old" --type polygon --group vollebekk_2026
@@ -37,7 +37,7 @@ from .ops.mymaps_job import MyMapsOptions, plan_summary as mymaps_summary, run_m
 from .ops.presets import get_preset
 from .ops.report import FORMATS as REPORT_FORMATS, ReportOptions, run_report
 from .paths import app_dir, default_dll_dir, is_frozen
-from .settings import get_project_state, load_settings
+from .settings import get_project_state, load_settings, uses_dlls
 
 USAGE_ERROR, FAILED, OK, INTERRUPTED = 2, 1, 0, 130
 
@@ -50,7 +50,7 @@ def _add_common(p):
     p.add_argument('--project', required=True, help='the .mgis2x file (opened read-only)')
     p.add_argument('--dll-dir', help='MiniGIS DLL folder (default: the one saved in the app)')
     p.add_argument('--reader', choices=('auto', 'dll', 'native'), default='auto',
-                   help='auto: the MiniGIS DLLs when available, else the built-in reader')
+                   help='auto: the built-in reader, unless Settings say to use the MiniGIS DLLs')
     f = p.add_argument_group('filters (as in the layer browser)')
     f.add_argument('--name', default='', help='words that must all appear; -word excludes')
     f.add_argument('--type', action='append', choices=TYPE_CHOICES, default=[], help='repeatable')
@@ -212,6 +212,8 @@ def doctor(settings, out) -> int:
     print(f'MGIS2X Manager {__version__}', file=out)
     print(f'Python {platform.python_version()} ({"packaged build" if is_frozen() else "from source"})', file=out)
     print(f'Program folder: {app_dir()}', file=out)
+    print('Projects are read with: ' + ('the MiniGIS DLLs (set in Settings)' if uses_dlls(settings)
+                                         else 'the built-in reader (needs no DLLs and no .NET)'), file=out)
     ok, why = clr.is_available()
     if ok:
         where = clr.runtime_directory()
@@ -226,10 +228,13 @@ def doctor(settings, out) -> int:
     return OK if ok else FAILED
 
 
-def pick_loader(reader: str, dll: str, err) -> tuple:
-    """(loader, reader used) for --reader auto|dll|native."""
+def pick_loader(reader: str, dll: str, err, prefer_dll: bool = False) -> tuple:
+    """(loader, reader used) for --reader auto|dll|native.
+
+    ``auto`` is the built-in reader unless ``prefer_dll`` (Settings: reader = dll) and the DLLs work.
+    """
     from .formats.mgis2x_native import load_session as native_loader
-    if reader == 'native':
+    if reader == 'native' or (reader == 'auto' and not prefer_dll):
         return native_loader, 'native'
     from .vendor import clr
     ok, msg = clr.check_dll_dir(dll)
@@ -295,7 +300,7 @@ def main(argv=None, loader=None, out=None, err=None) -> int:
     try:
         dll = args.dll_dir or settings.get('mgis_dll') or default_dll_dir()
         if loader is None:
-            loader, _ = pick_loader(args.reader, dll, err)
+            loader, _ = pick_loader(args.reader, dll, err, prefer_dll=uses_dlls(settings))
         if not os.path.isfile(args.project):
             raise CliError(f'Project not found: {args.project}')
         session, _ = _open(runner, loader, dll, args.project)

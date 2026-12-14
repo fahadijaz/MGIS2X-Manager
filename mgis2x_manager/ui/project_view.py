@@ -19,9 +19,8 @@ from ..ops.report import run_report
 from ..ops.filter import LayerFilter, apply_filter
 from ..ops.groups import GroupRules, assign_groups, describe_group, plots_and_ab
 from ..ops.selection import Selection
-from ..settings import add_recent, get_project_state, remove_recent, set_project_state
+from ..settings import add_recent, get_project_state, remove_recent, set_project_state, uses_dlls
 from ..vendor.clr import check_dll_dir
-from ..vendor.reader import load_session as vendor_loader
 from .common import Theme, close_dialog, hint, open_folder, pick_file, show_snack
 from .export_dialog import ExportDialog
 from .mymaps_dialog import HOW_TO, MyMapsDialog
@@ -42,11 +41,11 @@ SHORTCUTS = (('Ctrl+O', 'Open a project'), ('Ctrl+F', 'Jump to the name filter')
 class ProjectView:
     """``loader(dll_dir, path, ctx) -> ProjectSession``; tests pass a fake."""
 
-    def __init__(self, page, settings, save_settings, loader=vendor_loader, runner=None):
+    def __init__(self, page, settings, save_settings, loader=None, runner=None):
         self.page = page
         self.settings = settings
         self._save_settings = save_settings
-        self.loader = loader
+        self.loader = loader or self._load
         self.t = Theme(page)
         self.session = None
         self.groups = {}
@@ -214,6 +213,14 @@ class ProjectView:
     # ------------------------------------------------------------------
     # opening a project
     # ------------------------------------------------------------------
+    def _load(self, dll, path, ctx):
+        """Read a project with the reader chosen in Settings (built-in unless set to the DLLs)."""
+        if uses_dlls(self.settings):
+            from ..vendor.reader import load_session
+        else:
+            from ..formats.mgis2x_native import load_session
+        return load_session(dll, path, ctx)
+
     async def _pick_and_open(self, e=None):
         p = await pick_file(('mgis2x',))
         if p:
@@ -225,10 +232,12 @@ class ProjectView:
             return
         dll = (self.settings.get('mgis_dll') or '').strip()
         path = (path or self.settings.get('mgis_proj') or '').strip()
-        ok, msg = check_dll_dir(dll)
-        if not ok:
-            show_snack(self.page, f'MiniGIS DLL folder: {msg} Set it in Settings.', ft.Colors.RED_700)
-            return
+        if uses_dlls(self.settings):
+            ok, msg = check_dll_dir(dll)
+            if not ok:
+                show_snack(self.page, f'MiniGIS DLL folder: {msg} Set it in Settings, or choose the built-in '
+                                      f'reader there.', ft.Colors.RED_700)
+                return
         if not path or not os.path.isfile(path):
             show_snack(self.page, 'Choose an existing .mgis2x file.', ft.Colors.RED_700)
             return

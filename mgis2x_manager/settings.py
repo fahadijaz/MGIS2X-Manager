@@ -20,6 +20,7 @@ import os
 
 DEFAULTS = {
     'mgis_dll': '',
+    'reader': 'builtin',  # 'builtin' (needs nothing) | 'dll' (MiniGIS program files and .NET)
     'mgis_proj': '',
     'mgis_shp': '',
     'mgis_geo': '',
@@ -151,3 +152,8 @@ def recent_projects(settings: dict) -> list:
             e['exists'] = os.path.isfile(r['path'])
             out.append(e)
     return out
+
+
+def uses_dlls(settings: dict) -> bool:
+    """True when projects are read through the MiniGIS DLLs instead of the built-in reader."""
+    return (settings.get('reader') or 'builtin') == 'dll'

@@ -3,8 +3,7 @@ import flet as ft
 
 from . import __version__
 from .paths import default_dll_dir
-from .settings import load_settings, save_settings
-from .ui.common import unavailable_card
+from .settings import load_settings, save_settings, uses_dlls
 from .ui.project_view import ProjectView
 from .vendor.clr import is_available
 
@@ -33,10 +32,11 @@ async def main(page: ft.Page):
         except Exception as ex:
             print('Warning: could not save settings: ' + str(ex))
 
-    ok, why = is_available()
-    if not ok:
-        page.add(unavailable_card(why))
-        return
+    if uses_dlls(settings):  # the built-in reader needs neither .NET nor the DLLs
+        ok, why = is_available()
+        if not ok:
+            settings['reader'] = 'builtin'
+            print('MiniGIS DLL support is not available (' + why + '); using the built-in reader.')
     view = ProjectView(page, settings, _save)
     page.add(view.build())
 

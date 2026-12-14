@@ -236,6 +236,20 @@ def test_open_project_validates_paths():
     assert isinstance(page.dialogs[-1], ft.SnackBar) and v.session is None
 
 
+def test_app_window_reads_with_the_builtin_reader_by_default(tmp_path):
+    from mgis_builder import build
+    page = StubPage()
+    proj = tmp_path / 'real.mgis2x'
+    proj.write_bytes(build([{'name': 'Field A.shp', 'kind': 'polygon', 'columns': [], 'rows': [],
+                             'objects': [{'coords': [(0, 0), (2, 0), (2, 6), (0, 6)], 'label': '1'}]}]))
+    v = ProjectView(page, {'projects': {}}, None)  # no DLL folder, no loader passed
+    v.build()
+    v.runner = JobRunner(spawn=lambda fn: fn(), on_log=v._log, on_progress=v._progress, on_finish=v._finished)
+    assert v.home.setup_card is None and not v.home.btn_open.disabled
+    v.open_project(str(proj))
+    assert v.session is not None and len(v.session.layers) > 0 and v.body.visible
+
+
 def test_theme_toggle_and_log(view):
     view._toggle_theme()
     assert view.page.theme_mode == ft.ThemeMode.DARK and view.settings['theme'] == 'dark'
@@ -324,7 +338,7 @@ def _dll_dir(tmp_path):
 
 def test_home_first_run_then_recent(tmp_path):
     page = StubPage()
-    settings = {'projects': {}}
+    settings = {'projects': {}, 'reader': 'dll'}  # the DLL folder is only asked for with this setting
     v = ProjectView(page, settings, None, loader=lambda d, p, ctx: read_session(_project(), path=p))
     v.build()
     v.runner = JobRunner(spawn=lambda fn: fn(), on_log=v._log, on_progress=v._progress, on_finish=v._finished)
@@ -356,7 +370,7 @@ def test_open_blocked_without_modell_dll(tmp_path):
     (tmp_path / 'empty').mkdir()
     proj = tmp_path / 'p.mgis2x'
     proj.write_bytes(b'x')
-    v = ProjectView(page, {'mgis_dll': str(tmp_path / 'empty')}, None, loader=lambda *a: 1 / 0)
+    v = ProjectView(page, {'mgis_dll': str(tmp_path / 'empty'), 'reader': 'dll'}, None, loader=lambda *a: 1 / 0)
     v.build()
     v.open_project(str(proj))
     assert isinstance(page.dialogs[-1], ft.SnackBar) and v.session is None
@@ -367,6 +381,9 @@ def test_settings_dialog_saves_and_regroups(view, tmp_path):
     view.open_settings()
     assert isinstance(view.page.dialogs[-1], ft.AlertDialog)
     d = SettingsDialog(view.page, view.t, view.settings, on_saved=view._settings_saved)
+    assert 'Not needed' in d.dll_status.value and d.dd_reader.value == 'builtin'
+    d.dd_reader.value = 'dll'
+    d._check()
     assert 'No folder' in d.dll_status.value
     d.tf_regex.value = '('
     d._check()
@@ -380,6 +397,7 @@ def test_settings_dialog_saves_and_regroups(view, tmp_path):
     assert not d.btn_save.disabled and 'Modell.dll' in d.dll_status.value
     d._save()
     assert view.settings['group_role_tokens'] == ['ab', 'ruter'] and view.settings['theme'] == 'dark'
+    assert view.settings['reader'] == 'dll'
     assert view.page.theme_mode == ft.ThemeMode.DARK
     assert set(view.groups) == {'vollebekk', 'staur', 'gcp', 'empty'}  # regrouped by the pattern
     assert view.sel.indices == {0}, 'selection survives the rebuild'

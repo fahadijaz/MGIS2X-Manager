@@ -132,7 +132,7 @@ def test_cli_reads_without_dlls(project):
     out, err = io.StringIO(), io.StringIO()
     code = cli.main(['export', '--project', proj, '--name', 'øst', '--geojson', str(tmp / 'g')], out=out, err=err)
     assert code == 0, err.getvalue()
-    assert 'built-in reader' in err.getvalue()   # auto fell back: no DLL folder set
+    # no --reader given: the built-in reader is the default, no DLL folder needed
     assert sorted(p.name for p in (tmp / 'g').iterdir()) == ['Åker øst.geojson', 'Åker øst_AB.geojson']
 
 

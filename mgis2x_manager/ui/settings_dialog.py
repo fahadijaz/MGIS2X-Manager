@@ -1,4 +1,4 @@
-"""Settings dialog: DLL folder, default output folder, theme, field-group rules."""
+"""Settings dialog: reader, DLL folder, default output folder, theme, field-group rules."""
 from __future__ import annotations
 
 import flet as ft
@@ -21,6 +21,11 @@ class SettingsDialog:
         self.tf_dll = ft.TextField(label='MiniGIS DLL folder', value=settings.get('mgis_dll', ''), dense=True,
                                    expand=True, on_change=ch)
         self.dll_status = ft.Text('', size=11)
+        self.dd_reader = ft.Dropdown(label='Read projects with', dense=True, width=360,
+                                     value='dll' if settings.get('reader') == 'dll' else 'builtin',
+                                     options=[ft.dropdown.Option('builtin', 'Built-in reader (recommended)'),
+                                              ft.dropdown.Option('dll', 'MiniGIS program files (DLLs)')])
+        self.dd_reader.on_select = ch
         self.tf_out = ft.TextField(label='Default output folder', value=settings.get('default_out_dir', ''),
                                    dense=True, expand=True)
         self.dd_theme = ft.Dropdown(label='Theme', dense=True, width=200, value=settings.get('theme', 'system'),
@@ -63,6 +68,9 @@ class SettingsDialog:
             modal=True, title=ft.Text('Settings'),
             content=ft.Container(width=640, content=ft.Column([
                 section_title('MiniGIS', theme),
+                self.dd_reader,
+                hint('The built-in reader needs nothing else. The MiniGIS DLLs need their folder and .NET 8, '
+                     'and on a PC with a decimal comma they read decimals wrongly (8.25 becomes 825).', theme),
                 ft.Row([self.tf_dll, ft.IconButton(ft.Icons.FOLDER_OPEN, on_click=_pick_dll)]),
                 self.dll_status,
                 ft.TextButton('Take the folder from FlightHub…', icon=ft.Icons.DOWNLOAD, on_click=_import_fh,
@@ -91,8 +99,9 @@ class SettingsDialog:
 
     def _check(self):
         ok, msg = check_dll_dir((self.tf_dll.value or '').strip())
-        self.dll_status.value = msg
-        self.dll_status.color = self.t.ok() if ok else self.t.warn()
+        need = self.dd_reader.value == 'dll'
+        self.dll_status.value = msg if need else 'Not needed with the built-in reader.'
+        self.dll_status.color = self.t.ok() if ok or not need else self.t.warn()
         err = validate_regex(self.tf_regex.value or '')
         self.tf_regex.error_text = err or None
         self.btn_save.disabled = bool(err)
@@ -106,6 +115,7 @@ class SettingsDialog:
             return
         s = self.settings
         s['mgis_dll'] = (self.tf_dll.value or '').strip()
+        s['reader'] = 'dll' if self.dd_reader.value == 'dll' else 'builtin'
         s['default_out_dir'] = (self.tf_out.value or '').strip()
         s['theme'] = self.dd_theme.value or 'system'
         toks = parse_role_tokens(self.tf_tokens.value)

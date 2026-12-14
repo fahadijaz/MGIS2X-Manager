@@ -116,9 +116,9 @@ def test_errors(env):
     out, errio = io.StringIO(), io.StringIO()
     code = cli.main(['layers', '--project', proj, '--dll-dir', str(tmp), '--reader', 'dll'], out=out, err=errio)
     assert code == 2 and 'No Modell.dll' in errio.getvalue()
-    errio = io.StringIO()  # auto: no DLLs -> built-in reader, which rejects this file
+    errio = io.StringIO()  # auto: the built-in reader, which rejects this file
     code = cli.main(['layers', '--project', proj, '--dll-dir', str(tmp)], out=out, err=errio)
-    assert code == 2 and 'built-in reader' in errio.getvalue() and 'not a readable MiniGIS' in errio.getvalue()
+    assert code == 2 and 'not a readable MiniGIS' in errio.getvalue()
     with pytest.raises(SystemExit):
         cli.main(['nonsense'])
 

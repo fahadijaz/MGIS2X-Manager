@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.12.2+b1] - 2026-12-14
+
+- The app window and the command line read projects with the built-in reader by default; the MiniGIS DLLs become an option in Settings.
+  (`builtin-reader-default-v1`, patch, from 0.12.1+b1)
+
 ## [0.12.1+b1] - 2026-12-14
 
 - Fix three mismatches the operator's first check-reader run showed in the built-in reader, and make check-reader print a short grouped summary.

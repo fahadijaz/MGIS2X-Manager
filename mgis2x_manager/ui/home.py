@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import flet as ft
 
-from ..settings import recent_projects
+from ..settings import recent_projects, uses_dlls
 from ..vendor.clr import check_dll_dir
 from .common import hint, section_title
 
@@ -50,7 +50,8 @@ class HomeView:
 
     def refresh(self):
         t = self.t
-        ok, msg = check_dll_dir(self.settings.get('mgis_dll', ''))
+        # the DLL folder only matters when Settings says to read through the MiniGIS DLLs
+        ok, msg = check_dll_dir(self.settings.get('mgis_dll', '')) if uses_dlls(self.settings) else (True, '')
         items = []
         self.setup_card = None
         if not ok:
@@ -58,13 +59,13 @@ class HomeView:
                 padding=14, border_radius=8, border=ft.Border.all(1, t.warn()),
                 content=ft.Column([
                     ft.Row([ft.Icon(ft.Icons.WARNING_AMBER, color=t.warn()),
-                            ft.Text('First, choose the MiniGIS DLL folder', size=14, weight=ft.FontWeight.BOLD,
+                            ft.Text('Choose the MiniGIS DLL folder', size=14, weight=ft.FontWeight.BOLD,
                                     color=t.text())]),
-                    ft.Text('The app reads projects through the MiniGIS program files (Modell.dll and the DLLs '
-                            'next to it). Choose the folder that holds them. This is asked once.', size=12,
+                    ft.Text('Settings say to read projects through the MiniGIS program files (Modell.dll and the '
+                            'DLLs next to it). Choose their folder, or switch to the built-in reader.', size=12,
                             color=t.text()),
                     ft.Text(msg, size=11, color=t.warn()),
-                    ft.Button('Choose DLL folder…', icon=ft.Icons.SETTINGS, on_click=lambda e: self.on_settings()),
+                    ft.Button('Open Settings…', icon=ft.Icons.SETTINGS, on_click=lambda e: self.on_settings()),
                 ], spacing=8))
             items.append(self.setup_card)
         self.btn_open = ft.Button('Open project…', icon=ft.Icons.FOLDER_OPEN, on_click=self.on_pick, disabled=not ok)

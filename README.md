@@ -12,14 +12,17 @@ It is the MGIS Export page from FlightHub, lifted out into its own app. The expo
 | **`run.bat`** | Python 3.12+ (the file offers to install it and .NET with winget) | Double-click `run.bat` in the repository folder. The first run creates a private environment in `.venv`, installs pip and every package, then starts the app; later runs start at once. Arguments are passed on: `run.bat layers --project D:\p\season.mgis2x`. |
 | **Manual** | Python 3.12+, .NET 8 | The steps under Install below. |
 
-In every case the MiniGIS vendor DLLs are yours to supply: choose their folder on first start, or put them in a folder named `_dll` next to the program (or at the repository root). `mgis2x-manager doctor` (`mgis2x-cli.exe doctor` in the portable build) reports whether the PC is ready.
+Projects are read by the program's own reader: no MiniGIS DLLs and no .NET are needed. Reading through the MiniGIS DLLs is still available (Settings → Read projects with); then the DLLs are yours to supply, in a folder you choose or one named `_dll` next to the program. `mgis2x-manager doctor` (`mgis2x-cli.exe doctor` in the portable build) reports whether the PC is ready.
 
 The portable build is rebuilt and tested automatically from every change on `main`.
 
 ## Requirements
 
-- Windows (the MiniGIS vendor DLLs are .NET assemblies)
+- Windows
 - Python 3.12 or newer
+
+Only when Settings say to read through the MiniGIS DLLs:
+
 - .NET runtime 7 or newer, 8.x tested: `winget install Microsoft.DotNet.Runtime.8`
   .NET 6 alone does **not** work: `Modell.dll` and `protobuf-net.Core.dll` need the `System.Runtime.CompilerServices.Unsafe` type-forward added in .NET 7. The app sets `DOTNET_ROLL_FORWARD=LatestMajor`, so .NET 8 is picked even when .NET 6 is also installed.
 - The MiniGIS vendor DLLs (`Modell.dll`, `protobuf-net.dll`, `protobuf-net.Core.dll`, `GeoAPI.*`, `NetTopologySuite.*`, `gdal_csharp`, `ogr_csharp`, `osr_csharp`, ...). They are proprietary and are **not** in this repository.
@@ -34,7 +37,7 @@ python -m venv .venv
 pip install -e .
 ```
 
-Put the vendor DLLs in a `_dll` folder at the repository root (git-ignored, picked up automatically), or point the app at any folder that holds them.
+If you use the MiniGIS DLLs: put them in a `_dll` folder at the repository root (git-ignored, picked up automatically), or point the app at any folder that holds them.
 
 ## Run
 
@@ -46,7 +49,7 @@ or `python -m mgis2x_manager`.
 
 ## Use
 
-1. **Start screen:** on first run, choose the folder with the MiniGIS DLLs (asked once; the app checks it contains `Modell.dll`). After that the start screen lists your recent projects: click one to open it, or use **Open project…** (Ctrl+O). Projects are read once, read-only and with shared access, so they can stay open in MiniGIS. The house icon closes the project and returns to this screen.
+1. **Start screen:** lists your recent projects: click one to open it, or use **Open project…** (Ctrl+O). Projects are read once, read-only and with shared access, so they can stay open in MiniGIS. The house icon closes the project and returns to this screen.
 2. **Find layers:** the table lists every layer with its type, object count, attribute columns and field group. Filters on the left apply as you type:
    - *Name contains*: all words must match; `-word` excludes (`vollebekk -old`).
    - *Types*: point, line, polygon, label.
@@ -87,8 +90,8 @@ mgis2x-manager report --project D:\p\season.mgis2x --out C:\MGIS\reports --forma
 - `--preset NAME` (export, mymaps) loads a preset saved in the app; options given on the command line win over it.
 - `--dry-run` (export, mymaps) prints what would be written and writes nothing. `layers --json` gives machine-readable output.
 - The DLL folder and field-group rules come from the app's settings; `--dll-dir` overrides the folder.
-- **Reader:** with the DLL folder set and .NET working, projects are read through the MiniGIS DLLs. Otherwise the command line uses the built-in reader, which needs neither. `--reader dll` or `--reader native` forces one.
-- `mgis2x-manager check-reader --project <file>` reads one project both ways and lists every difference (layers, columns, coordinates, attribute values, labels). It prints a short summary with one example per kind of difference. Agreement on your projects is what allows the DLLs to become optional everywhere, including the app window.
+- **Reader:** the built-in reader, in the app window and on the command line. It needs no DLLs and no .NET. The MiniGIS DLLs are used only when Settings say so, or with `--reader dll`. On a PC with a decimal comma the DLLs read decimals wrongly (8.25 becomes 825); the built-in reader does not.
+- `mgis2x-manager check-reader --project <file>` reads one project both ways and lists every difference (layers, columns, coordinates, attribute values, labels). It prints a short summary with one example per kind of difference. On two real projects (157 and 226 layers) everything matched except the decimals the DLLs got wrong and label positions, which only the built-in reader returns.
 - Exit codes: 0 done, 1 a layer failed or nothing matched, 2 bad arguments or the project could not be opened.
 
 Run `mgis2x-manager <command> --help` for every option.

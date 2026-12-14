@@ -385,3 +385,41 @@ Learnings:
 - [note] MiniGIS stores decimals with a point; its DLLs parse them with the PC's regional settings, so on a decimal-comma PC 8.25 is read as 825.
 
 ---
+## 2026-12-14 12:04 — builtin-reader-default-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** The app window and the command line read projects with the built-in reader by default; the MiniGIS DLLs become an option in Settings.
+
+**Why:** Projects now open without the MiniGIS DLLs and without .NET
+
+The program's own reader is used everywhere by default: in the app window, the portable build and the command line. The start screen no longer asks for a DLL folder. Reading through the MiniGIS DLLs is still possible: choose it under Settings (Read projects with), or use --reader dll on the command line.
+
+Why: on two real projects (157 and 226 layers) both readers agreed on every layer, count, column and label. The only differences were decimals that the DLLs read wrongly on a PC with a decimal comma (8.25 came out as 825, in exports too) and label positions, which only the built-in reader returns.
+
+**Files:**
+- `.patchpilot/changes/builtin-reader-default-v1.json`  `new` → `be05a3d46109d128`
+- `README.md`  `64e5db998ae2bc31` → `5710d34e7bd61a08`
+- `packaging/README-portable.txt`  `6338326455436ca8` → `87788fa37f11e8c2`
+- `mgis2x_manager/settings.py`  `6e71177e2b261214` → `c050861a1c32dc01`
+- `mgis2x_manager/app.py`  `10ccda32d622b5c1` → `150f3ee94fa50a48`
+- `mgis2x_manager/cli.py`  `73d2309ba3c7e72d` → `73e373d933c87095`
+- `mgis2x_manager/ui/home.py`  `28f1cb0d14843774` → `9103258eac7691e0`
+- `mgis2x_manager/ui/project_view.py`  `3450cd08189eaca7` → `530f96333b1c5455`
+- `mgis2x_manager/ui/settings_dialog.py`  `b68063002d4a75d3` → `f18530192f907758`
+- `tests/test_cli.py`  `a92e4712b7bb9404` → `29d369be7fadc8b5`
+- `tests/test_native_reader.py`  `57d968ec37be6858` → `20a7175f8616b643`
+- `tests/test_ui.py`  `94c1a2ddc5ee9ee9` → `c5724893b16ffcb8`
+- `pyproject.toml`  `0.12.1+b1` → `0.12.2+b1`
+
+**Tests:** 110/110 tests · 110 passed, 6 skipped in 0.55s
+
+**Notes:**
+
+settings.py: new key reader ('builtin' default, 'dll') and uses_dlls(). ui/project_view.py: default loader is ProjectView._load, which picks the reader from settings; the DLL folder is checked only with reader=dll. ui/home.py: setup card and disabled Open button only with reader=dll. app.py: .NET is probed only with reader=dll and falls back to the built-in reader for that run when it is missing. ui/settings_dialog.py: Read-projects-with drop-down; DLL status says 'Not needed' with the built-in reader. cli.py: --reader auto means built-in unless settings say dll; doctor prints which reader is used (its exit code still reports DLL support, the portable smoke test relies on it). Label layers now carry one point per label (the DLL reader returned none), so they can be exported as points. Not checked: the app window on the operator's PC after this change; Windows CI passed on the branch before recording.
+
+Learnings:
+- [note] On real projects the MiniGIS DLLs lose the decimal point of attribute numbers on a decimal-comma PC (8.25 becomes 825); the built-in reader parses the stored text itself and is right.
+- [correction] The operator could not find Export in the web page: it only appeared after ticking a layer. Keep the main action visible from the start.
+
+---
