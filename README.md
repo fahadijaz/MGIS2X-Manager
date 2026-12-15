@@ -51,10 +51,10 @@ or `python -m mgis2x_manager`.
 
 1. **Start screen:** lists your recent projects: click one to open it, or use **Open project…** (Ctrl+O). Projects are read once, read-only and with shared access, so they can stay open in MiniGIS. The house icon closes the project and returns to this screen.
 2. **Find layers:** the table lists every layer with its type, object count, attribute columns and field group. Filters on the left apply as you type:
-   - *Name contains*: all words must match; `-word` excludes (`vollebekk -old`).
+   - *Name contains*: all words must match; `-word` excludes (`lindmark -old`).
    - *Types*: point, line, polygon, label.
    - *Min / max objects*, *with / without attributes*, *only selected*.
-   - *Field groups*: layers that belong to the same field (for example `Vollebekk_2026_ruter` and `Vollebekk_2026_AB` both belong to `vollebekk_2026`).
+   - *Field groups*: layers that belong to the same field (for example `Lindmark_2026_ruter` and `Lindmark_2026_AB` both belong to `lindmark_2026`).
    Click a column header to sort. **Group by field** shows one row per field; its **Plots + AB lines** button selects that field's plot polygons and AB lines in one click.
 3. **Select:** tick rows, or the header box for every shown layer (Ctrl+A). **Select range** ticks every shown layer between the last two you ticked. Selected layers stay selected when a filter hides them; the bottom bar says how many are hidden. Save a selection under a name (**Selection sets**) to reload it later for this project.
 4. **Check a layer:** click a row to see a sketch of its shapes, its extent, labels and the first 200 attribute rows. The preview also lets you move a layer to another field group; that choice is saved for the project.
@@ -63,7 +63,7 @@ or `python -m mgis2x_manager`.
 6. **Export for Google My Maps…** (Ctrl+M): KML of the selected **polygon** layers. Line layers (AB lines) are never included. Two modes:
    - *Plots per field*: one KML per layer with every plot polygon; each file becomes one My Maps layer. Plot names come from the MiniGIS label, an attribute, or the layer name + number. Layers with more than 2,000 plots are split into parts to stay under My Maps' import limit.
    - *Field outlines*: one KML with one polygon per selected layer, named after the layer, so all fields land in a single My Maps layer. The outline is the smallest rectangle around the layer's plots (its 4 corners, even for a rotated field), or the convex hull for irregular fields. Outlines much larger than their plots are flagged for checking.
-   File names follow a template with a timestamp, by default `{project}_{layer}_{date}_{time}` (e.g. `Season_2026_Vollebekk_ruter_20261211_1430.kml`). Shapes are converted to WGS 84 from the project's EPSG. In My Maps: *Add layer → Import → choose the file*.
+   File names follow a template with a timestamp, by default `{project}_{layer}_{date}_{time}` (e.g. `Season_2026_Lindmark_ruter_20261211_1430.kml`). Shapes are converted to WGS 84 from the project's EPSG. In My Maps: *Add layer → Import → choose the file*.
 
 **Presets:** both export dialogs have a preset row at the top. *Save this setup as* stores the whole dialog (formats, folders, EPSG, mode, file-name template…) under a name; choosing a preset fills the dialog again. Presets are shared by all projects.
 
@@ -89,13 +89,13 @@ The same filters and exports run without the window, for scripts and batch jobs.
 
 ```bat
 mgis2x-manager layers --project D:\p\season.mgis2x --type polygon
-mgis2x-manager export --project D:\p\season.mgis2x --group vollebekk_2026 --geojson C:\MGIS\out
-mgis2x-manager mymaps --project D:\p\season.mgis2x --name vollebekk --mode outlines --out C:\MGIS\kml
+mgis2x-manager export --project D:\p\season.mgis2x --group lindmark_2026 --geojson C:\MGIS\out
+mgis2x-manager mymaps --project D:\p\season.mgis2x --name lindmark --mode outlines --out C:\MGIS\kml
 mgis2x-manager report --project D:\p\season.mgis2x --out C:\MGIS\reports --format md
 mgis2x-manager add-trial --project D:\p\season.mgis2x --trial C:\MGIS\oats.trial.json
 ```
 
-- **Filters** (all commands): `--name "vollebekk -old"`, `--type polygon|polyline|point|label`, `--group KEY`, `--min-objects N`, `--max-objects N`, `--with-attrs` / `--without-attrs`, and `--set NAME` for a selection set saved in the app.
+- **Filters** (all commands): `--name "lindmark -old"`, `--type polygon|polyline|point|label`, `--group KEY`, `--min-objects N`, `--max-objects N`, `--with-attrs` / `--without-attrs`, and `--set NAME` for a selection set saved in the app.
 - `--preset NAME` (export, mymaps) loads a preset saved in the app; options given on the command line win over it.
 - `--dry-run` (export, mymaps) prints what would be written and writes nothing. `layers --json` gives machine-readable output.
 - The DLL folder and field-group rules come from the app's settings; `--dll-dir` overrides the folder.

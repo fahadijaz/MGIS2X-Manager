@@ -1,0 +1,41 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "made-up-example-names-v1",
+  "author": "Claude",
+  "description": "Example names in the docs, help texts and tests are made up; no real farm or institution is named.",
+  "commit": {
+    "message": "The example names in the README, the spec, the help texts and the tests are now made up (Lindmark, Granholt, Northlab). No real farm or institution is named any more. Nothing in the app works differently."
+  },
+  "devlog_note": "Text-only swap of example names: Vollebekk -> Lindmark, Staur -> Granholt, NMBU -> Northlab, VB26 -> LM26, in every case form. Touches the README, docs/SPEC_v0.2.md, docstrings and one help text in settings_dialog.py, and test data. No behaviour changes; the default role words and grouping rules are as before. Keep to made-up names in examples from here on.",
+  "files": [
+    "README.md",
+    "docs/SPEC_v0.2.md",
+    "mgis2x_manager/cli.py",
+    "mgis2x_manager/ops/filter.py",
+    "mgis2x_manager/ops/groups.py",
+    "mgis2x_manager/ui/settings_dialog.py",
+    "tests/test_browser_ops.py",
+    "tests/test_cli.py",
+    "tests/test_export.py",
+    "tests/test_export_compare.py",
+    "tests/test_mymaps.py",
+    "tests/test_report.py",
+    "tests/test_tools.py",
+    "tests/test_ui.py",
+    ".patchpilot/changes/made-up-example-names-v1.json"
+  ],
+  "version_bump": "patch",
+  "learnings": [
+    {
+      "kind": "correction",
+      "text": "Examples in docs, help texts and tests must use made-up place and institution names, not the names of real farms or institutions."
+    }
+  ],
+  "created": "2026-12-15T21:16:49Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "231 passed in 1.71s"
+  }
+}

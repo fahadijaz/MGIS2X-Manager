@@ -79,7 +79,7 @@ def test_is_under_onedrive(monkeypatch, tmp_path):
     monkeypatch.delenv('OneDriveConsumer', raising=False)
     assert ex.is_under_onedrive(str(root / 'exports'))
     assert not ex.is_under_onedrive(str(tmp_path / 'local'))
-    assert ex.is_under_onedrive(str(tmp_path / 'OneDrive - NMBU' / 'x'))
+    assert ex.is_under_onedrive(str(tmp_path / 'OneDrive - Northlab' / 'x'))
     assert not ex.is_under_onedrive('')
 
 

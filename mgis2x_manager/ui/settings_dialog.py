@@ -82,7 +82,7 @@ class SettingsDialog:
                 self.dd_theme,
                 section_title('Field groups', theme),
                 hint('Layers of one field share a name apart from these words '
-                     '(Vollebekk_2026_ruter and Vollebekk_2026_AB → vollebekk_2026).', theme),
+                     '(Lindmark_2026_ruter and Lindmark_2026_AB → lindmark_2026).', theme),
                 self.tf_tokens,
                 ft.TextButton('Reset to the built-in words', icon=ft.Icons.RESTART_ALT,
                               on_click=lambda e: self._reset_tokens()),

@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.1+b1] - 2026-12-15
+
+- Example names in the docs, help texts and tests are made up; no real farm or institution is named.
+  (`made-up-example-names-v1`, patch, from 0.20.0+b1)
+
 ## [0.20.0+b1] - 2026-12-14
 
 - New command compare-exports: our export files against the same made by MiniGIS, with a list of what to change in ours.

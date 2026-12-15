@@ -20,41 +20,41 @@ def L(i, raw, geom='polygon', count=3, db=0, first=''):
 
 
 def _layers():
-    return [L(0, 'Vollebekk_2026_ruter.shp', 'polygon', 120, 120),
-            L(1, 'Vollebekk_2026_AB.shp', 'polyline', 8),
-            L(2, 'Staur 2026 plots.shp', 'polygon', 40, 40),
-            L(3, 'Staur-2026-ABlinjer', 'polyline', 4),
+    return [L(0, 'Lindmark_2026_ruter.shp', 'polygon', 120, 120),
+            L(1, 'Lindmark_2026_AB.shp', 'polyline', 8),
+            L(2, 'Granholt 2026 plots.shp', 'polygon', 40, 40),
+            L(3, 'Granholt-2026-ABlinjer', 'polyline', 4),
             L(4, 'GCP', 'point', 12),
             L(5, 'labels', 'point', 5, first='MiniGIS_V2.cGeolabel'),
             L(6, 'old_empty', 'empty', 0),
-            L(7, 'Vollebekk_2026_ruter_old', 'polygon', 120)]
+            L(7, 'Lindmark_2026_ruter_old', 'polygon', 120)]
 
 
 # --- field groups ------------------------------------------------------------
 
 def test_field_key_default_rules():
-    assert gr.field_key('Vollebekk_2026_ruter.shp') == 'vollebekk_2026'
-    assert gr.field_key('Vollebekk_2026_AB.shp') == 'vollebekk_2026'
-    assert gr.field_key('Staur 2026 plots') == gr.field_key('Staur-2026-ABlinjer') == 'staur_2026'
+    assert gr.field_key('Lindmark_2026_ruter.shp') == 'lindmark_2026'
+    assert gr.field_key('Lindmark_2026_AB.shp') == 'lindmark_2026'
+    assert gr.field_key('Granholt 2026 plots') == gr.field_key('Granholt-2026-ABlinjer') == 'granholt_2026'
     assert gr.field_key('AB') == 'ab'  # only role words: keep the name
 
 
 def test_field_key_regex_and_bad_regex():
     rules = gr.GroupRules(regex=r'^(?P<field>[A-Za-z]+)_')
-    assert gr.field_key('Vollebekk_2026_ruter', rules) == 'vollebekk'
+    assert gr.field_key('Lindmark_2026_ruter', rules) == 'lindmark'
     assert gr.field_key('nounderscore', rules) == 'nounderscore'
-    assert gr.field_key('Vollebekk_AB', gr.GroupRules(regex='(')) == 'vollebekk'
+    assert gr.field_key('Lindmark_AB', gr.GroupRules(regex='(')) == 'lindmark'
 
 
 def test_assign_groups_roles_and_overrides():
     layers = _layers()
-    groups = gr.assign_groups(layers, overrides={'Vollebekk_2026_ruter_old': 'archive'})
-    assert [l.index for l in groups['vollebekk_2026']] == [0, 1]
-    assert [l.index for l in groups['staur_2026']] == [2, 3]
+    groups = gr.assign_groups(layers, overrides={'Lindmark_2026_ruter_old': 'archive'})
+    assert [l.index for l in groups['lindmark_2026']] == [0, 1]
+    assert [l.index for l in groups['granholt_2026']] == [2, 3]
     assert layers[7].group == 'archive'
     assert [gr.layer_role(l) for l in layers[:5]] == ['plots', 'ab_lines', 'plots', 'ab_lines', 'points']
-    assert gr.plots_and_ab(groups['vollebekk_2026']) == [0, 1]
-    assert gr.describe_group(groups['vollebekk_2026']) == '2 layers: 1 Plots, 1 AB lines'
+    assert gr.plots_and_ab(groups['lindmark_2026']) == [0, 1]
+    assert gr.describe_group(groups['lindmark_2026']) == '2 layers: 1 Plots, 1 AB lines'
 
 
 def test_rules_from_settings():
@@ -66,7 +66,7 @@ def test_rules_from_settings():
 # --- filters -------------------------------------------------------------------
 
 def test_parse_query():
-    assert parse_query('Vollebekk  -old -') == (['vollebekk'], ['old'])
+    assert parse_query('Lindmark  -old -') == (['lindmark'], ['old'])
 
 
 def test_apply_filter():
@@ -74,11 +74,11 @@ def test_apply_filter():
     gr.assign_groups(layers)
     ids = lambda f, **kw: [l.index for l in apply_filter(layers, f, **kw)]
     assert ids(LayerFilter()) == list(range(8))
-    assert ids(LayerFilter(text='vollebekk -old')) == [0, 1]
+    assert ids(LayerFilter(text='lindmark -old')) == [0, 1]
     assert ids(LayerFilter(types=frozenset({'polyline'}))) == [1, 3]
     assert ids(LayerFilter(types=frozenset({'label'}))) == [5]
     assert ids(LayerFilter(types=frozenset({'point'}))) == [4]
-    assert ids(LayerFilter(groups=frozenset({'staur_2026'}))) == [2, 3]
+    assert ids(LayerFilter(groups=frozenset({'granholt_2026'}))) == [2, 3]
     assert ids(LayerFilter(min_count=12, max_count=40)) == [2, 4]
     assert ids(LayerFilter(has_attrs=True)) == [0, 2]
     assert ids(LayerFilter(only_selected=True), selected={3, 4}) == [3, 4]
