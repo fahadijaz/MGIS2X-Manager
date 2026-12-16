@@ -12,11 +12,11 @@ NOW = datetime(2026, 12, 12, 9, 0)
 
 def _session():
     s = ProjectSession(name='Season <2026>', path='C:/p/s.mgis2x', map_epsg=25832, layers=[
-        Layer(0, 'Vollebekk_ruter', 'Vollebekk_ruter.shp', 'polygon', 2, [Column('Nr'), Column('A|B')], 1),
-        Layer(1, 'Vollebekk_AB', 'Vollebekk_AB.shp', 'polyline', 1),
+        Layer(0, 'Lindmark_ruter', 'Lindmark_ruter.shp', 'polygon', 2, [Column('Nr'), Column('A|B')], 1),
+        Layer(1, 'Lindmark_AB', 'Lindmark_AB.shp', 'polyline', 1),
         Layer(2, 'old', 'old', 'empty', 0),
         Layer(3, 'odd', 'odd', 'unknown', 1, first_type='MiniGIS_V2.cNew'),
-        Layer(4, 'Vollebekk_AB', 'Vollebekk_AB', 'polyline', 1),
+        Layer(4, 'Lindmark_AB', 'Lindmark_AB', 'polyline', 1),
     ])
     s.set_features(0, [Feature('polygon', [(0, 0), (10, 0), (10, 5)]), Feature('polygon', [(20, 0), (30, 0), (30, 5)])])
     s.set_features(1, [Feature('polyline', [(0, 0), (5, 5)])])
@@ -31,13 +31,13 @@ def test_collect():
     assert facts['Layers'] == 5 and facts['Objects'] == 5 and facts['Map EPSG'] == 25832
     assert '2 line' in facts['By type'] and facts['Generated'] == '2026-12-12 09:00'
     row0 = d['layers'][1][0]
-    assert row0[:6] == [0, 'Vollebekk_ruter', 'Polygon', 'Plots', 2, 1] and row0[8] == '0.0, 0.0 – 30.0, 5.0'
+    assert row0[:6] == [0, 'Lindmark_ruter', 'Polygon', 'Plots', 2, 1] and row0[8] == '0.0, 0.0 – 30.0, 5.0'
     att = dict((n, m) for n, m in d['attention'])
     assert att['old'] == 'empty layer (no objects)' and 'cNew' in att['odd']
-    assert ('Vollebekk_ruter', '2 objects but 1 attribute rows') in d['attention']
-    assert ('Vollebekk_AB', 'name used by more than one layer') in d['attention']
+    assert ('Lindmark_ruter', '2 objects but 1 attribute rows') in d['attention']
+    assert ('Lindmark_AB', 'name used by more than one layer') in d['attention']
     g = {r[0]: r for r in d['groups'][1]}
-    assert g['vollebekk'][1:] == [3, 1, 2, 0, 4]
+    assert g['lindmark'][1:] == [3, 1, 2, 0, 4]
     assert collect(s, {}, with_extents=False, now=NOW)['layers'][1][0][8] == ''
 
 

@@ -159,7 +159,7 @@ def test_trimble_folder_layout_and_strict_columns(tmp_path):
     a, b = both(tmp_path)
     rings, rows = plots()
     area = [('DATE', 'C', 10, 0), ('TIME', 'C', 5, 0), ('ID', 'N', 10, 0), ('NAME', 'C', 20, 0)]
-    for folder, client, date, extra in ((a, 'Client', '03.05.2027', True), (b, 'NMBU', '01.02.2026', False)):
+    for folder, client, date, extra in ((a, 'Client', '03.05.2027', True), (b, 'Northlab', '01.02.2026', False)):
         field = os.path.join(folder, 'AgGPS', 'Data', client, 'Farm', 'Field 1')
         write_shapefile(field, 'AreaFeature', 'polygon', lonlat(rings),
                         area + ([('EXTRA', 'C', 3, 0)] if extra else []),

@@ -19,7 +19,7 @@ Projects are read with the MiniGIS DLLs when their folder is set and .NET
 works AND Settings say to use them, otherwise with the built-in reader;
 --reader dll|native forces one.
 
-Filters: --name "vollebekk -old" --type polygon --group vollebekk_2026
+Filters: --name "lindmark -old" --type polygon --group lindmark_2026
 --min-objects N --max-objects N --with-attrs/--without-attrs --set NAME
 (a selection set saved in the app). --preset NAME loads a dialog preset;
 flags given on the command line win over it.

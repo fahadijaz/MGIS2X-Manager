@@ -53,7 +53,7 @@ def parse_query(text: str) -> tuple:
     """Split a name query into (required words, excluded words), lower case.
 
     Words separated by spaces must all match; a leading ``-`` excludes:
-    ``vollebekk -old`` = contains 'vollebekk' and not 'old'.
+    ``lindmark -old`` = contains 'lindmark' and not 'old'.
     """
     inc, exc = [], []
     for w in (text or '').lower().split():

@@ -50,10 +50,10 @@ class StubPage:
 def _project():
     tbl = Table([('Rute', 'System.String')], [{'Rute': 'A1'}, {'Rute': 'A2'}])
     return Project([
-        FLayer('Vollebekk_2026_ruter.shp', [Poly([(0, 0), (10, 0), (10, 10)], 'P1'),
+        FLayer('Lindmark_2026_ruter.shp', [Poly([(0, 0), (10, 0), (10, 10)], 'P1'),
                                             Poly([(20, 0), (30, 0), (30, 10)], 'P2')], tbl),
-        FLayer('Vollebekk_2026_AB.shp', [Line([(0, 0), (30, 10)])]),
-        FLayer('Staur_2026_plots', [Poly([(0, 0), (1, 0), (1, 1)])]),
+        FLayer('Lindmark_2026_AB.shp', [Line([(0, 0), (30, 10)])]),
+        FLayer('Granholt_2026_plots', [Poly([(0, 0), (1, 0), (1, 1)])]),
         FLayer('GCP', [Point(1, 2, 'G1')]),
         FLayer('empty', []),
     ], name='Season 2026', epsg=25832)
@@ -78,24 +78,24 @@ def names(v):
 def test_builds_and_shows_session(view):
     assert view.title.value == 'Season 2026'
     assert 'EPSG 25832' in view.subtitle.value and '5 layers' in view.subtitle.value
-    assert names(view) == ['Vollebekk_2026_ruter', 'Vollebekk_2026_AB', 'Staur_2026_plots', 'GCP', 'empty']
+    assert names(view) == ['Lindmark_2026_ruter', 'Lindmark_2026_AB', 'Granholt_2026_plots', 'GCP', 'empty']
     assert len(view.table.body.controls) == 5
     assert view.btn_export.disabled
-    assert set(view.filters.group_boxes) == {'vollebekk_2026', 'staur_2026', 'gcp', 'empty'}
+    assert set(view.filters.group_boxes) == {'lindmark_2026', 'granholt_2026', 'gcp', 'empty'}
 
 
 def test_live_filters_and_counter(view):
-    view.filters.tf_text.value = 'vollebekk -ab'
+    view.filters.tf_text.value = 'lindmark -ab'
     view.refresh()
-    assert names(view) == ['Vollebekk_2026_ruter']
+    assert names(view) == ['Lindmark_2026_ruter']
     view.filters.reset()
     view.filters.cb_types['polygon'].value = False
     view.refresh()
-    assert 'Vollebekk_2026_ruter' not in names(view)
+    assert 'Lindmark_2026_ruter' not in names(view)
     view.filters.reset()
-    view.filters.group_boxes['staur_2026'].value = True
+    view.filters.group_boxes['granholt_2026'].value = True
     view.refresh()
-    assert names(view) == ['Staur_2026_plots']
+    assert names(view) == ['Granholt_2026_plots']
     assert view.filters.counter.value.startswith('Showing 1 of 5 layers')
     view.filters.tf_min.value = 'x'
     view.refresh()
@@ -132,11 +132,11 @@ def test_grouped_view_and_group_actions(view):
     view._set_grouped(True)
     headers = view.table.body.controls
     assert len(headers) == 4  # one per group, collapsed
-    view._on_group_action('vollebekk_2026', 'expand')
+    view._on_group_action('lindmark_2026', 'expand')
     assert len(view.table.body.controls) == 6
-    view._on_group_action('vollebekk_2026', 'plots_ab')
+    view._on_group_action('lindmark_2026', 'plots_ab')
     assert view.sel.indices == {0, 1}
-    view._on_group_toggle('vollebekk_2026', False)
+    view._on_group_toggle('lindmark_2026', False)
     assert len(view.sel) == 0
 
 
@@ -144,7 +144,7 @@ def test_sort_by_header(view):
     view._on_sort('count')
     assert names(view)[0] == 'empty'
     view._on_sort('count')
-    assert names(view)[0] == 'Vollebekk_2026_ruter'
+    assert names(view)[0] == 'Lindmark_2026_ruter'
 
 
 def test_preview_draws_sketch_and_attributes(view):
@@ -161,10 +161,10 @@ def test_preview_draws_sketch_and_attributes(view):
 
 
 def test_group_override(view):
-    view._set_group(2, 'vollebekk_2026')
-    assert view.session.layer(2).group == 'vollebekk_2026'
-    assert 'staur_2026' not in view.filters.group_boxes
-    assert view.state['group_overrides'] == {'Staur_2026_plots': 'vollebekk_2026'}
+    view._set_group(2, 'lindmark_2026')
+    assert view.session.layer(2).group == 'lindmark_2026'
+    assert 'granholt_2026' not in view.filters.group_boxes
+    assert view.state['group_overrides'] == {'Granholt_2026_plots': 'lindmark_2026'}
 
 
 def test_selection_sets(view):
@@ -193,7 +193,7 @@ def test_export_dialog_and_job(view, tmp_path):
     dlg._run()
     view._run_export(view._export_targets(), got['opts'], got['rem'])
     assert view.runner.last_result.status == 'ok'
-    fc = json.loads((tmp_path / 'out' / 'Vollebekk_2026_ruter.geojson').read_text(encoding='utf-8'))
+    fc = json.loads((tmp_path / 'out' / 'Lindmark_2026_ruter.geojson').read_text(encoding='utf-8'))
     assert fc['features'][0]['properties'] == {'Rute': 'A1', '_label': 'P1'}
     assert isinstance(view.page.dialogs[-1], ft.AlertDialog)  # result dialog
     assert view.state['export']['geojson_dir'] == str(tmp_path / 'out')
@@ -294,7 +294,7 @@ def test_mymaps_dialog_plots_and_outlines(view, tmp_path):
     view._run_mymaps(targets, got['o'], got['r'])
     res = view.runner.last_result
     assert res.status == 'ok', res.error
-    assert len(os.listdir(tmp_path / 'plots')) == 2 and dict(res.skipped)['Vollebekk_2026_AB']
+    assert len(os.listdir(tmp_path / 'plots')) == 2 and dict(res.skipped)['Lindmark_2026_AB']
     assert view.state['mymaps']['out_dir'] == str(tmp_path / 'plots')
 
     d = MyMapsDialog(view.page, view.t, targets, 'Season 2026', 25832, view.state['mymaps'],
@@ -399,7 +399,7 @@ def test_settings_dialog_saves_and_regroups(view, tmp_path):
     assert view.settings['group_role_tokens'] == ['ab', 'ruter'] and view.settings['theme'] == 'dark'
     assert view.settings['reader'] == 'dll'
     assert view.page.theme_mode == ft.ThemeMode.DARK
-    assert set(view.groups) == {'vollebekk', 'staur', 'gcp', 'empty'}  # regrouped by the pattern
+    assert set(view.groups) == {'lindmark', 'granholt', 'gcp', 'empty'}  # regrouped by the pattern
     assert view.sel.indices == {0}, 'selection survives the rebuild'
     assert view.body.visible and len(view.table.body.controls) == 5
     # default output folder is offered in both dialogs

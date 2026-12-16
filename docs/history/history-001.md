@@ -655,3 +655,39 @@ Learnings:
 - [note] Counting decimals of coordinates from parsed binary doubles gives noise (a round coordinate reads as 0 decimals); only text formats are compared on decimals, and only when ours is coarser than a millimetre.
 
 ---
+## 2026-12-15 21:16 — made-up-example-names-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** Example names in the docs, help texts and tests are made up; no real farm or institution is named.
+
+**Why:** The example names in the README, the spec, the help texts and the tests are now made up (Lindmark, Granholt, Northlab). No real farm or institution is named any more. Nothing in the app works differently.
+
+**Files:**
+- `.patchpilot/changes/made-up-example-names-v1.json`  `new` → `c2827b45830f7db8`
+- `README.md`  `d5b4b5def724f2f3` → `4f7b58c38718fe40`
+- `docs/SPEC_v0.2.md`  `dd9a65d972031b34` → `b0c9819b275fb4a8`
+- `mgis2x_manager/cli.py`  `e47cffe390dfef21` → `580b94349b980e88`
+- `mgis2x_manager/ops/filter.py`  `a72d01bd742ef18c` → `102bbf498492a262`
+- `mgis2x_manager/ops/groups.py`  `5f60d3f94b5774e6` → `c184fb963798e973`
+- `mgis2x_manager/ui/settings_dialog.py`  `f18530192f907758` → `a23863e251bf2e77`
+- `tests/test_browser_ops.py`  `6e2cd4d25a55ced1` → `5114275a00ad9031`
+- `tests/test_cli.py`  `29d369be7fadc8b5` → `6f046bed468c5939`
+- `tests/test_export.py`  `136a29761b16f4fe` → `1cf294887cf4b977`
+- `tests/test_export_compare.py`  `5f5e45a7708548ac` → `d7df10f8c67f92c5`
+- `tests/test_mymaps.py`  `5d01efdacc396d01` → `f64188a59ef2949a`
+- `tests/test_report.py`  `745844b7bd022b4f` → `2772b176e8006365`
+- `tests/test_tools.py`  `414646cd0261b533` → `0652308c6fa6f610`
+- `tests/test_ui.py`  `dc31e8086cb280e4` → `1e8b26380fc545a4`
+- `pyproject.toml`  `0.20.0+b1` → `0.20.1+b1`
+
+**Tests:** 231/231 tests · 231 passed in 1.71s
+
+**Notes:**
+
+Text-only swap of example names: Vollebekk -> Lindmark, Staur -> Granholt, NMBU -> Northlab, VB26 -> LM26, in every case form. Touches the README, docs/SPEC_v0.2.md, docstrings and one help text in settings_dialog.py, and test data. No behaviour changes; the default role words and grouping rules are as before. Keep to made-up names in examples from here on.
+
+Learnings:
+- [correction] Examples in docs, help texts and tests must use made-up place and institution names, not the names of real farms or institutions.
+
+---

@@ -19,7 +19,7 @@ def test_looks_like_path():
     assert iv.looks_like_path(r'C:\data\x.shp')
     assert iv.looks_like_path('plots.shp')
     assert iv.looks_like_path(r'..\sub\file')
-    assert not iv.looks_like_path('Vollebekk 2026')
+    assert not iv.looks_like_path('Lindmark 2026')
     assert not iv.looks_like_path(None)
 
 

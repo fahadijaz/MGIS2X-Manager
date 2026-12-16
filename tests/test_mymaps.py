@@ -79,7 +79,7 @@ def test_kml_color():
 def test_placemark_escaping_and_structure():
     pm = kml.placemark('Rute <1> & æøå', [(10.1, 59.6), (10.2, 59.6), (10.2, 59.7)], 'plot', 5,
                        'label "x"', {'Navn': 'Ås & Ø', 'n': 3, 'empty': None})
-    doc = kml.document('Vollebekk', [kml.style('plot', '#1565C0', 1.5, 0x40)], [pm])
+    doc = kml.document('Lindmark', [kml.style('plot', '#1565C0', 1.5, 0x40)], [pm])
     root = ET.fromstring(doc.encode('utf-8'))
     p = root.find('k:Document/k:Placemark', NS)
     assert p.find('k:name', NS).text == 'Rute <1> & æøå'
@@ -115,7 +115,7 @@ def test_write_documents_kml_and_kmz(tmp_path):
 
 def test_render_template_and_unique():
     assert render_template('{project}_{layer}_{date}_{time}', now=NOW, project='Season 2026',
-                           layer='Vollebekk_2026_ruter') == 'Season_2026_Vollebekk_2026_ruter_20261211_1430'
+                           layer='Lindmark_2026_ruter') == 'Season_2026_Lindmark_2026_ruter_20261211_1430'
     assert render_template('{project}__{unknown}_', project='a/b') == 'a_b_{unknown}'
     assert render_template('', project='x') == 'export'
     used = set()
@@ -129,10 +129,10 @@ def _session(n_extra=0):
     deg = [Feature('polygon', [(10.0 + i * 1e-4, 59.6), (10.0 + i * 1e-4 + 5e-5, 59.6), (10.0 + i * 1e-4, 59.6001)],
                    {'Rute': f'R{i}'}, '' if i % 2 else f'L{i}') for i in range(3 + n_extra)]
     s = ProjectSession(name='Season 2026', path='C:/p/season.mgis2x', map_epsg=4326, layers=[
-        Layer(0, 'Vollebekk_ruter', 'Vollebekk_ruter.shp', 'polygon', len(deg), [Column('Rute')], len(deg), group='vollebekk'),
-        Layer(1, 'Vollebekk_AB', 'Vollebekk_AB.shp', 'polyline', 1, group='vollebekk'),
+        Layer(0, 'Lindmark_ruter', 'Lindmark_ruter.shp', 'polygon', len(deg), [Column('Rute')], len(deg), group='lindmark'),
+        Layer(1, 'Lindmark_AB', 'Lindmark_AB.shp', 'polyline', 1, group='lindmark'),
         Layer(2, 'GCP', 'GCP', 'point', 1),
-        Layer(3, 'Staur_plots', 'Staur_plots', 'polygon', len(grid), group='staur'),
+        Layer(3, 'Granholt_plots', 'Granholt_plots', 'polygon', len(grid), group='granholt'),
     ])
     s.set_features(0, deg)
     s.set_features(1, [Feature('polyline', [(10, 59.6), (10.1, 59.7)])])
@@ -156,12 +156,12 @@ def test_plots_mode(tmp_path):
     s = _session()
     res = _run(s, MyMapsOptions(mode='plots', out_dir=str(tmp_path), src_epsg=4326))
     assert res.status == 'ok', res.error
-    assert sorted(f for f in os.listdir(tmp_path)) == ['Season_2026_Staur_plots_20261211_1430.kml',
-                                                       'Season_2026_Vollebekk_ruter_20261211_1430.kml']
+    assert sorted(f for f in os.listdir(tmp_path)) == ['Season_2026_Granholt_plots_20261211_1430.kml',
+                                                       'Season_2026_Lindmark_ruter_20261211_1430.kml']
     skipped = dict(res.skipped)
-    assert 'AB lines' in skipped['Vollebekk_AB'] and 'polygon' in skipped['GCP']
-    pms = _placemarks(tmp_path / 'Season_2026_Vollebekk_ruter_20261211_1430.kml')
-    assert [p.find('k:name', NS).text for p in pms] == ['L0', 'Vollebekk_ruter 2', 'L2']
+    assert 'AB lines' in skipped['Lindmark_AB'] and 'polygon' in skipped['GCP']
+    pms = _placemarks(tmp_path / 'Season_2026_Lindmark_ruter_20261211_1430.kml')
+    assert [p.find('k:name', NS).text for p in pms] == ['L0', 'Lindmark_ruter 2', 'L2']
     data = {d.get('name') for d in pms[0].iter('{%s}Data' % NS['k'])}
     assert data == {'Rute', 'layer', 'field'}
 
@@ -196,14 +196,14 @@ def test_outlines_mode(tmp_path):
     (f,) = os.listdir(tmp_path)
     assert f == 'Season_2026_field_outlines_20261211_1430.kml'
     pms = _placemarks(tmp_path / f)
-    assert [p.find('k:name', NS).text for p in pms] == ['Vollebekk_ruter', 'Staur_plots']
+    assert [p.find('k:name', NS).text for p in pms] == ['Lindmark_ruter', 'Granholt_plots']
     coords = pms[1].find('.//k:coordinates', NS).text.split()
     assert len(coords) == 5  # 4 corners + closing point
     _, expected = plot_grid(17)
     got = [tuple(map(float, c.split(','))) for c in coords[:4]]
     assert same_ring(got, [(x / 1e6, y / 1e6) for x, y in expected], tol=1e-7)
     data = {d.get('name'): d.find('k:value', NS).text for d in pms[1].iter('{%s}Data' % NS['k'])}
-    assert data['plots'] == '24' and data['method'] == 'corners' and data['field'] == 'staur'
+    assert data['plots'] == '24' and data['method'] == 'corners' and data['field'] == 'granholt'
 
 
 def test_outlines_reprojected_from_utm(tmp_path):
@@ -229,7 +229,7 @@ def test_validation_and_summary():
     assert res.status == 'failed' and 'output folder' in res.error
     txt = plan_summary(s.layers, MyMapsOptions(mode='plots', out_dir='C:/out', src_epsg=4326), 'Season 2026', NOW)
     assert txt.startswith('Write 2 KML files, one per field')
-    assert 'Season_2026_Vollebekk_ruter_20261211_1430.kml in C:/out' in txt
+    assert 'Season_2026_Lindmark_ruter_20261211_1430.kml in C:/out' in txt
     assert '1 line layer (AB lines) ignored' in txt and '1 point or other layer ignored' in txt
     txt = plan_summary(s.layers, MyMapsOptions(mode='outlines', method='hull', src_epsg=4326), 'P', NOW)
     assert 'Write 1 KML file with 2 field outlines (convex hull)' in txt

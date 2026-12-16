@@ -14,10 +14,10 @@ from fakes import Line, Point, Poly, Project, Table, Layer as FLayer
 def _project():
     tbl = Table([('Rute', 'System.String')], [{'Rute': 'A1'}, {'Rute': 'A2'}])
     return Project([
-        FLayer('Vollebekk_2026_ruter.shp', [Poly([(10.0, 59.6), (10.001, 59.6), (10.001, 59.601)], 'P1'),
+        FLayer('Lindmark_2026_ruter.shp', [Poly([(10.0, 59.6), (10.001, 59.6), (10.001, 59.601)], 'P1'),
                                             Poly([(10.002, 59.6), (10.003, 59.6), (10.003, 59.601)], 'P2')], tbl),
-        FLayer('Vollebekk_2026_AB.shp', [Line([(10.0, 59.6), (10.003, 59.601)])]),
-        FLayer('Staur_2026_plots', [Poly([(10.1, 59.7), (10.101, 59.7), (10.101, 59.701)])]),
+        FLayer('Lindmark_2026_AB.shp', [Line([(10.0, 59.6), (10.003, 59.601)])]),
+        FLayer('Granholt_2026_plots', [Poly([(10.1, 59.7), (10.101, 59.7), (10.101, 59.701)])]),
         FLayer('GCP', [Point(10.0, 59.6, 'G1')]),
         FLayer('empty', []),
     ], name='Season 2026', epsg=4326)
@@ -40,24 +40,24 @@ def run(argv, loader=None):
 def test_layers_table_and_filters(env):
     _, proj = env
     code, out, _ = run(['layers', '--project', proj])
-    assert code == 0 and '5 of 5 layers' in out and 'vollebekk_2026' in out
-    code, out, _ = run(['layers', '--project', proj, '--name', 'vollebekk -ab', '--type', 'polygon'])
-    assert code == 0 and '1 of 5 layers' in out and 'Vollebekk_2026_ruter' in out
-    code, out, _ = run(['layers', '--project', proj, '--group', 'staur_2026', '--json'])
+    assert code == 0 and '5 of 5 layers' in out and 'lindmark_2026' in out
+    code, out, _ = run(['layers', '--project', proj, '--name', 'lindmark -ab', '--type', 'polygon'])
+    assert code == 0 and '1 of 5 layers' in out and 'Lindmark_2026_ruter' in out
+    code, out, _ = run(['layers', '--project', proj, '--group', 'granholt_2026', '--json'])
     rows = json.loads(out)
-    assert [r['name'] for r in rows] == ['Staur_2026_plots'] and rows[0]['type'] == 'polygon'
+    assert [r['name'] for r in rows] == ['Granholt_2026_plots'] and rows[0]['type'] == 'polygon'
     code, out, _ = run(['layers', '--project', proj, '--with-attrs', '--json'])
     assert [r['columns'] for r in json.loads(out)] == [['Rute']]
 
 
 def test_export_geojson_and_dry_run(env):
     tmp, proj = env
-    code, out, _ = run(['export', '--project', proj, '--group', 'vollebekk_2026', '--geojson', str(tmp / 'g'),
+    code, out, _ = run(['export', '--project', proj, '--group', 'lindmark_2026', '--geojson', str(tmp / 'g'),
                         '--dry-run'])
     assert code == 0 and out.startswith('Export 2 layers') and not (tmp / 'g').exists()
-    code, out, err = run(['export', '--project', proj, '--group', 'vollebekk_2026', '--geojson', str(tmp / 'g')])
+    code, out, err = run(['export', '--project', proj, '--group', 'lindmark_2026', '--geojson', str(tmp / 'g')])
     assert code == 0, err
-    assert sorted(os.listdir(tmp / 'g')) == ['Vollebekk_2026_AB.geojson', 'Vollebekk_2026_ruter.geojson']
+    assert sorted(os.listdir(tmp / 'g')) == ['Lindmark_2026_AB.geojson', 'Lindmark_2026_ruter.geojson']
     assert 'Export: 2 done' in out
 
 
@@ -67,7 +67,7 @@ def test_mymaps_outlines_and_lines_ignored(env):
                           '--template', '{project}_fields'])
     assert code == 0, err
     assert os.listdir(tmp / 'k') == ['Season_2026_fields.kml']
-    assert 'Skipped: Vollebekk_2026_AB' in out and 'AB lines' in out
+    assert 'Skipped: Lindmark_2026_AB' in out and 'AB lines' in out
     code, out, _ = run(['mymaps', '--project', proj, '--out', str(tmp / 'k2'), '--dry-run'])
     assert code == 0 and 'Write 2 KML files' in out and '(ignored: not a polygon layer)' in out
     assert not (tmp / 'k2').exists()
@@ -79,7 +79,7 @@ def test_presets_and_selection_sets(env):
     s['presets'] = {'mymaps': {'outl': {'mode': 'outlines', 'out_dir': str(tmp / 'p'), 'template': 'x_{project}'}},
                     'export': {'geo': {'geojson': True, 'geojson_dir': str(tmp / 'pg'), 'split': True}}}
     state = st.get_project_state(s, proj)
-    state['selection_sets']['spray'] = ['Staur_2026_plots', 'GCP']
+    state['selection_sets']['spray'] = ['Granholt_2026_plots', 'GCP']
     st.set_project_state(s, proj, state)
     st.save_settings(s)
     code, out, err = run(['mymaps', '--project', proj, '--preset', 'outl', '--set', 'spray'])

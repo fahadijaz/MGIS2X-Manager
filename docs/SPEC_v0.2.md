@@ -151,7 +151,7 @@ Opening a project lists every layer in a sortable, filterable table, and groups 
 
 **Filters (left panel, live):**
 
-- Name contains (case-insensitive; space-separated words all must match; prefix `-` excludes, e.g. `vollebekk -old`).
+- Name contains (case-insensitive; space-separated words all must match; prefix `-` excludes, e.g. `lindmark -old`).
 - Type chips: Point · Line · Polygon · Label (multi-select).
 - Field group: dropdown of detected groups, multi-select.
 - Object count range, has attributes yes/no.
@@ -160,13 +160,13 @@ Opening a project lists every layer in a sortable, filterable table, and groups 
 
 **Field groups ("polygon and AB lines for the same field"):** layers are grouped by a *field key* derived from the layer name.
 
-1. Default rule: normalise the name (lowercase, strip `.shp`, unify `-`/space to `_`), remove known **role tokens**, and what remains is the field key. Default role tokens *(tune with the operator's real layer names)*: `ab`, `abline`, `ab_line`, `ablinje`, `line`, `linjer`, `plots`, `ruter`, `polygon`, `poly`, `grense`, `boundary`, `kant`. Example: `Vollebekk_2026_ruter` and `Vollebekk_2026_AB` → key `vollebekk_2026`.
+1. Default rule: normalise the name (lowercase, strip `.shp`, unify `-`/space to `_`), remove known **role tokens**, and what remains is the field key. Default role tokens *(tune with the operator's real layer names)*: `ab`, `abline`, `ab_line`, `ablinje`, `line`, `linjer`, `plots`, `ruter`, `polygon`, `poly`, `grense`, `boundary`, `kant`. Example: `Lindmark_2026_ruter` and `Lindmark_2026_AB` → key `lindmark_2026`.
 2. Each layer in a group gets a **role**: `boundary/plots` if polygon, `AB lines` if line and a role token matches, `points`, `other`.
 3. Users can edit the rules in Settings (role token list, or a custom regex with a named group `field`), and can override the group of any layer by hand (right-click → Set field group…). Overrides are saved per project.
 4. The table can be switched to **grouped view**: one expandable row per field showing its layers and roles, with a checkbox that selects the whole group.
 5. Quick actions on a group row: "Select polygons + AB lines", "Select all".
 
-**Selection:** row checkboxes, shift-click range, Ctrl+A selects all *filtered* layers, header checkbox toggles all filtered. Selection survives filter changes (selected rows hidden by a filter stay selected; the bottom bar says "5 selected (2 hidden by filters)"). Selections can be saved as a named **selection set** per project ("Vollebekk spray 2026") and reloaded.
+**Selection:** row checkboxes, shift-click range, Ctrl+A selects all *filtered* layers, header checkbox toggles all filtered. Selection survives filter changes (selected rows hidden by a filter stay selected; the bottom bar says "5 selected (2 hidden by filters)"). Selections can be saved as a named **selection set** per project ("Lindmark spray 2026") and reloaded.
 
 **Layer preview:** clicking a row opens a side panel with a small map sketch (feature outlines drawn on a Flet canvas in the layer's own coordinates, no basemap), the attribute table (first 200 rows), and label text. Purpose: confirm "is this the right layer?" before exporting.
 
@@ -229,9 +229,9 @@ Users export every layer name to a CSV, fill in new names in column B (in Excel 
 
 ```csv
 original_name,new_name,type,objects,index
-Vollebekk_2026_ruter.shp,VB26_plots,polygon,412,0
-Vollebekk_2026_AB.shp,VB26_AB,line,38,1
-Staur_old.shp,,polygon,96,2
+Lindmark_2026_ruter.shp,LM26_plots,polygon,412,0
+Lindmark_2026_AB.shp,LM26_AB,line,38,1
+Granholt_old.shp,,polygon,96,2
 ```
 
 - Column A `original_name` and B `new_name` are the contract, as requested. C–E are read-only context to help the user; ignored on import.
@@ -242,7 +242,7 @@ Staur_old.shp,,polygon,96,2
 **User flow (Rename layers…):**
 
 1. **Step 1, Export names:** button writes `<project>_layer_names_<date>.csv` and offers to open it in Excel.
-2. **Step 2, Import:** pick the edited CSV (or drag it in). Also allowed: **edit inline** in the preview table without a CSV, and **find/replace** with optional regex across all names (e.g. `Vollebekk_2026` → `VB26`), with a live preview.
+2. **Step 2, Import:** pick the edited CSV (or drag it in). Also allowed: **edit inline** in the preview table without a CSV, and **find/replace** with optional regex across all names (e.g. `Lindmark_2026` → `LM26`), with a live preview.
 3. **Step 3, Review:** table of every layer: original → new, status chip per row: Unchanged · Renamed · Not found in project · Duplicate · Invalid. Filters for each status. Run is disabled while any row is Duplicate or Invalid, with the count shown.
 4. **Step 4, Save As:** target defaults to `<project> (renamed).mgis2x` next to the source; safe-write rules apply; summary shows N renamed and the sidecar `.changes.json`.
 5. Also save a **reverse mapping CSV** (new → original) so the rename can be undone by importing it.
@@ -303,7 +303,7 @@ These extend the core four. P1 items are cheap once the neutral model exists and
 | --- | --- | --- | --- |
 | P1 | Project summary report | One-click Markdown/HTML report: layers, types, counts, field groups, extents, empty/unknown layers | Layer browser |
 | P1 | Export presets | Save a full export setup (format, grouping, template, folder) under a name, e.g. "My Maps per field" | Export dialogs |
-| P1 | Command-line interface | `mgis2x-manager export --project X --format kml --filter "vollebekk" --group-by field` for scripting and batch runs | Neutral model, jobs |
+| P1 | Command-line interface | `mgis2x-manager export --project X --format kml --filter "lindmark" --group-by field` for scripting and batch runs | Neutral model, jobs |
 | P1 | Merge selected layers on export | Write several selected layers into one SHP/GeoJSON/KML with a `layer` column | Formats |
 | P1 | KMZ, GPX and GeoPackage export | GPX for AB lines on handheld/tractor tools; GeoPackage as one file for QGIS | Formats |
 | P2 | Compare two projects | Diff two `.mgis2x` files: layers added/removed/renamed, feature count and attribute changes | Semantic diff |

@@ -1,7 +1,7 @@
 """Field groups: which layers belong to the same field.
 
 A field's plot polygons and its AB lines usually share a name apart from a
-role word (``Vollebekk_2026_ruter`` / ``Vollebekk_2026_AB``). The *field
+role word (``Lindmark_2026_ruter`` / ``Lindmark_2026_AB``). The *field
 key* is the normalised name with role words removed; layers with the same
 key form a group. Each layer also gets a *role* within its group.
 
