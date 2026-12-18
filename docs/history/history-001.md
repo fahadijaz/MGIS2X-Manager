@@ -691,3 +691,30 @@ Learnings:
 - [correction] Examples in docs, help texts and tests must use made-up place and institution names, not the names of real farms or institutions.
 
 ---
+## 2026-12-18 18:51 — compare-trial-file-v1  (applied)
+
+Project orientation: see `docs/status.md`.
+
+**What:** compare-exports takes the planner's trial file against a MiniGIS project, and can set the trials' positions aside.
+
+**Why:** The export comparison now takes the field planner's trial file directly: it is written into a copy of MiniGIS's project the way "Add a trial…" writes it, and only the trial's layers are compared with MiniGIS's. With --ignore-position, a trial placed somewhere else is first turned and moved onto ours, so sizes, spacing, columns, values and settings are compared and the report says how far apart and at what angle the two lay. Tried on made-up files only.
+
+**Files:**
+- `.patchpilot/changes/compare-trial-file-v1.json`  `new` → `307fd8a5d9ea6393`
+- `mgis2x_manager/ops/export_compare.py`  `65137bb5fe420d23` → `455115123af70254`
+- `mgis2x_manager/cli.py`  `580b94349b980e88` → `5e015c436fe432bf`
+- `tests/test_export_compare.py`  `d7df10f8c67f92c5` → `fe66a871cf1252f0`
+- `README.md`  `4f7b58c38718fe40` → `5d473f5e2ff100aa`
+- `docs/architecture.md`  `8e554b211119acbe` → `a727d06f3ba5e564`
+- `pyproject.toml`  `0.20.1+b1` → `0.20.2+b1`
+
+**Tests:** 192/192 tests · 192 passed, 1 skipped in 0.61s
+
+**Notes:**
+
+ops/export_compare.py: Bundle gains trials (files ending .trial.json or holding the pheno-trial-file schema) and project_bytes. compare_bundles turns each of our trial files into tables with trial_tables(): read_trial_file + to_experiment (reprojected to the host's EPSG like add_trial_to_project) + add_experiment into MiniGIS's first project (or an empty project), then read_mgis2x and keep only the new layers. When our side is a trial, MiniGIS's other project layers are only counted in a note and project-level facts are not compared (the host is MiniGIS's own file). ignore_position: pair_tables pairs leftover layers by _likeness (Userproperty fact, shape count, columns) instead of distance; _set_position_aside fits a 2D rigid transform (Kabsch on centres, pairs by ROW/COL else order) on the largest polygon pair and applies it to every MiniGIS layer in the same CRS, adding a note with the move and turn and a check when the turn exceeds 0.05 degrees. Fields 17 and 19 of a layer (MiniGIS's running numbers) always differ in this mode and stay notes. CLI: --ignore-position. 4 new tests; by hand, a real planner trial file against a project holding the same trial 30 cm away gives no fixes or checks.
+
+Learnings:
+- [note] A trial built in the planner and in MiniGIS is rarely placed in the same spot; comparing them needs a fitted turn and move, not a tolerance.
+
+---

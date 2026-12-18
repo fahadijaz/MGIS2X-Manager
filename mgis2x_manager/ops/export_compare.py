@@ -9,7 +9,14 @@ be read is read:
   and with its shapes),
 * GeoJSON, KML and KMZ,
 * shapefiles, wherever they sit: on their own, in the WINTERSTEIGER zip or
-  in a Trimble ``AgGPS`` folder.
+  in a Trimble ``AgGPS`` folder,
+* on our side also the field planner's trial file (``.trial.json``), which is
+  written here as "Add a trial..." would write it, into a copy of MiniGIS's
+  project when one is given.
+
+When the two trials were placed in different spots, ``ignore_position``
+lays MiniGIS's layers on ours (one turn and move for all of them) before
+comparing, so sizes, spacing, columns and settings are still compared.
 
 Layers are paired by name, then by place. Shapes are paired by where they
 are, not by their order, so a different order is reported as one
@@ -739,6 +746,8 @@ class Bundle:
     zips: dict = field(default_factory=dict)        # path -> zip info
     paths: list = field(default_factory=list)
     notes: list = field(default_factory=list)
+    trials: list = field(default_factory=list)      # (path, text) of the planner's trial files
+    project_bytes: dict = field(default_factory=dict)   # path -> bytes of each .mgis2x
 
 
 def _family(path: str) -> str:
@@ -748,6 +757,10 @@ def _family(path: str) -> str:
     if 'wintersteiger' in low:
         return 'wintersteiger'
     return 'shapefile'
+
+
+def _is_trial_file(data: bytes) -> bool:
+    return b'"pheno-trial-file"' in data[:400]
 
 
 def load(paths, side: str = '') -> Bundle:
@@ -766,8 +779,9 @@ def load(paths, side: str = '') -> Bundle:
                 tables, facts = read_mgis2x(_stem(e.path), e.path, e.data)
                 b.tables += tables
                 b.projects[e.path] = facts
-            elif low.endswith('.trial.json'):
-                b.notes.append(f'{side}{e.path}: a trial file of the field planner is not an export; it was not compared.')
+                b.project_bytes[e.path] = e.data
+            elif low.endswith('.trial.json') or _is_trial_file(e.data):
+                b.trials.append((e.path, e.data.decode('utf-8-sig', 'replace')))
             elif low.endswith(('.geojson', '.json')):
                 t = read_geojson(_stem(e.path), e.path, e.data)
                 if t:
@@ -793,6 +807,97 @@ def load(paths, side: str = '') -> Bundle:
         except (CompareError, struct.error, ValueError, IndexError) as ex:
             b.notes.append(f'{side}{e.path}: could not be read ({ex}).')
     return b
+
+
+# --- the planner's trial file, as "Add a trial..." would write it -------------------
+
+def _empty_project(epsg: int) -> bytes:
+    from ..formats import pbwire as w
+    return w.enc_bytes(1, w.enc_int(2, epsg or 0))
+
+
+def trial_tables(path: str, text_: str, host: Optional[bytes] = None) -> tuple:
+    """([Table] of the layers our program would add, [notes]).
+
+    The trial is put into ``host`` (MiniGIS's own project, so it gets that project's coordinate system,
+    table name and decimal sign, as "Add a trial..." would) or into an empty project, and only the new
+    layers are returned.
+    """
+    from ..formats import mgis2x_write as mw
+    from ..formats.mgis2x_native import read_native
+    from .trial_file import TrialFileError, read_trial_file, to_experiment
+    notes = []
+    try:
+        trial = read_trial_file(text_)
+    except TrialFileError as ex:
+        raise CompareError(f'{path}: {ex}') from ex
+    source = host if host is not None else _empty_project(trial.epsg)
+    epsg = read_native(source).map_epsg
+    transform = None
+    if epsg and epsg != trial.epsg:
+        try:
+            from ..formats.crs import make_transformer
+            transform = make_transformer(trial.epsg, epsg).transform
+            notes.append(f'{path}: the trial was moved from EPSG {trial.epsg} to the project\'s EPSG {epsg}, as "Add a trial..." does.')
+        except Exception:   # pyproj missing
+            notes.append(f'{path}: the trial is in EPSG {trial.epsg} and the project in EPSG {epsg}; without pyproj it was '
+                         'not converted, so compare with --ignore-position.')
+    try:
+        data, facts = mw.add_experiment(source, to_experiment(trial, transform), new_guid=bytes(16))
+    except mw.WriteError as ex:
+        raise CompareError(f'{path}: {ex}') from ex
+    tables, _ = read_mgis2x(_stem(path), path, data)
+    new = set(facts['layers'])
+    out = [t for t in tables if t.name in new]
+    for t in out:
+        t.path = f'{path} > {t.name} (as our program writes it)'
+    notes.append(f'{path}: the planner\'s trial "{trial.name}" was written as our program would write it '
+                 f'({" and ".join(facts["layers"])})' + (' into a copy of MiniGIS\'s project.' if host is not None else '.'))
+    return out, notes
+
+
+# --- setting position aside ----------------------------------------------------------
+
+def _rowcol(f: Feat) -> Optional[tuple]:
+    up = {k.upper(): v for k, v in f.attrs.items()}
+    r, c = _num(up.get('ROW', '') or ''), _num(up.get('COL', '') or '')
+    return None if r is None or c is None else (int(r), int(c))
+
+
+def fit_onto(a: Table, b: Table) -> Optional[dict]:
+    """The turn and move that lays ``b``'s shapes on ``a``'s, fitted on their centres.
+
+    Shapes are paired by ROW and COL when both have them, otherwise by order. Returns
+    {'angle': degrees, 'dx', 'dy', 'n', 'by', 'fn': (x, y) -> (x, y)} or None when fewer than two pairs.
+    """
+    ra = {_rowcol(f): f for f in a.features if f.coords and _rowcol(f)}
+    rb = {_rowcol(f): f for f in b.features if f.coords and _rowcol(f)}
+    common = sorted(set(ra) & set(rb))
+    if len(common) >= 2:
+        pairs, by = [(ra[k], rb[k]) for k in common], 'row and column'
+    else:
+        pairs = [(x, y) for x, y in zip(a.features, b.features) if x.coords and y.coords]
+        by = 'their order in the file'
+    if len(pairs) < 2:
+        return None
+    P = [_centre(y.coords) for _, y in pairs]
+    Q = [_centre(x.coords) for x, _ in pairs]
+    cp, cq = _centre(P), _centre(Q)
+    sxx = sum((p[0] - cp[0]) * (q[0] - cq[0]) + (p[1] - cp[1]) * (q[1] - cq[1]) for p, q in zip(P, Q))
+    sxy = sum((p[0] - cp[0]) * (q[1] - cq[1]) - (p[1] - cp[1]) * (q[0] - cq[0]) for p, q in zip(P, Q))
+    th = math.atan2(sxy, sxx)
+    co, si = math.cos(th), math.sin(th)
+
+    def fn(x, y):
+        x, y = x - cp[0], y - cp[1]
+        return (co * x - si * y + cq[0], si * x + co * y + cq[1])
+    return {'angle': math.degrees(th), 'dx': cq[0] - cp[0], 'dy': cq[1] - cp[1], 'n': len(pairs), 'by': by, 'fn': fn}
+
+
+def moved(t: Table, fn) -> Table:
+    """A copy of ``t`` with every coordinate passed through ``fn``."""
+    return Table(t.kind, t.family, t.name, t.path, t.geom, t.epsg, t.lonlat, list(t.columns),
+                 [Feat([fn(*p) for p in f.coords], f.attrs, f.name) for f in t.features], dict(t.facts))
 
 
 # --- positions in metres -------------------------------------------------------------
@@ -1195,8 +1300,19 @@ def _near(a: Table, b: Table) -> float:
     return math.hypot((ca[0] - cb[0]) * 111320 * math.cos(math.radians(cb[1])), (ca[1] - cb[1]) * 110574)
 
 
-def pair_tables(ours: list, theirs: list, forced: list = ()) -> tuple:
-    """(pairs, ours without a partner, theirs without a partner). Same family only."""
+def _likeness(a: Table, b: Table) -> tuple:
+    """Smaller is more alike, for pairing layers without looking at where they lie."""
+    kind = 'layer: field 15 (Userproperty)'
+    return (a.facts.get(kind) != b.facts.get(kind), abs(len(a.features) - len(b.features)),
+            [n for n, _ in a.columns] != [n for n, _ in b.columns])
+
+
+def pair_tables(ours: list, theirs: list, forced: list = (), ignore_position: bool = False) -> tuple:
+    """(pairs, ours without a partner, theirs without a partner). Same family only.
+
+    With ``ignore_position`` layers left after pairing by name are paired by kind of shape, MiniGIS's
+    kind of layer, number of shapes and columns instead of by where they lie.
+    """
     pairs, left_a, left_b = [], list(ours), list(theirs)
 
     def take(a, b):
@@ -1222,6 +1338,12 @@ def pair_tables(ours: list, theirs: list, forced: list = ()) -> tuple:
                         same.sort(key=lambda b: (b.geom != a.geom, (b.lonlat, b.epsg) != (a.lonlat, a.epsg), _near(a, b)))
                     if same:
                         take(a, same[0])
+            elif ignore_position:
+                cands = sorted(((_likeness(a, b), ia, ib) for ia, a in enumerate(fa) for ib, b in enumerate(fb)
+                                if a.geom == b.geom and a.geom != 'empty'), key=lambda c: c[0])
+                for _, ia, ib in cands:
+                    if fa[ia] in left_a and fb[ib] in left_b:
+                        take(fa[ia], fb[ib])
             else:
                 cands = sorted(((_near(a, b), ia, ib) for ia, a in enumerate(fa) for ib, b in enumerate(fb)
                                 if a.geom == b.geom and a.geom != 'empty'), key=lambda c: c[0])
@@ -1261,9 +1383,22 @@ def _zip_key(path: str) -> str:
 
 
 def compare_bundles(ours: Bundle, theirs: Bundle, tol: float = 0.01, radius: float = 0.75, words: str = '',
-                    forced: list = ()) -> Comparison:
+                    forced: list = (), ignore_position: bool = False) -> Comparison:
     c = Comparison(ours=[], theirs=[])
     c.notes += ours.notes + theirs.notes
+    from_trial = bool(ours.trials)
+    if from_trial:
+        host = next(iter(theirs.project_bytes.values()), None)
+        for path, text_ in ours.trials:
+            try:
+                tables, notes = trial_tables(path, text_, host)
+            except CompareError as ex:
+                c.notes.append(f'ours: could not be used ({ex}).')
+                continue
+            ours.tables += tables
+            c.notes += notes
+    for path, _ in theirs.trials:
+        c.notes.append(f'MiniGIS: {path}: a trial file of the field planner on MiniGIS\'s side was not compared.')
     want = [w.lower() for w in words.split()]
     keep = lambda t: all(w in t.name.lower() or w in t.path.lower() for w in want)  # noqa: E731
     ta, tb = [t for t in ours.tables if keep(t)], [t for t in theirs.tables if keep(t)]
@@ -1279,7 +1414,9 @@ def compare_bundles(ours: Bundle, theirs: Bundle, tol: float = 0.01, radius: flo
                                       f'Make the same export with our tools and run the comparison again, or add a {name} export.'))
         elif x and not y:
             c.findings.append(Finding(INFO, family, '', f'We gave {x} {name} layer(s) and MiniGIS gave none, so these were not compared.'))
-    pairs, lone_a, lone_b = pair_tables(ta, tb, forced)
+    pairs, lone_a, lone_b = pair_tables(ta, tb, forced, ignore_position)
+    if ignore_position:
+        pairs = _set_position_aside(pairs, c)
     same_projects = 0
     for a, b in pairs:
         found = compare_tables(a, b, tol, radius)
@@ -1291,6 +1428,11 @@ def compare_bundles(ours: Bundle, theirs: Bundle, tol: float = 0.01, radius: flo
     if same_projects:
         c.notes.append(f'{same_projects} layer(s) of the MiniGIS projects are the same on both sides, settings included.')
     both = set(c.counts) and {f for f, (x, y) in c.counts.items() if x and y}
+    if from_trial:
+        rest = [t for t in lone_b if t.family == 'mgis2x']
+        lone_b = [t for t in lone_b if t.family != 'mgis2x']
+        if rest:
+            c.notes.append(f'{len(rest)} other layer(s) of MiniGIS\'s project were left out: only the trial is compared.')
     for t in lone_b:
         if t.family in both:
             c.findings.append(Finding(MUST if t.family != 'mgis2x' else CHECK, t.family, t.name,
@@ -1304,8 +1446,8 @@ def compare_bundles(ours: Bundle, theirs: Bundle, tol: float = 0.01, radius: flo
                                       'A file MiniGIS does not write may confuse a machine; leave it out unless it is wanted.'
                                       if t.family in ('aggps', 'wintersteiger') else ''))
 
-    # projects as a whole
-    if ours.projects and theirs.projects:
+    # projects as a whole (not when our side is a trial put into MiniGIS's own project: that holds MiniGIS's values)
+    if ours.projects and theirs.projects and not from_trial:
         pa, pb = next(iter(ours.projects.values())), next(iter(theirs.projects.values()))
         for key in sorted(set(pa) | set(pb)):
             va, vb = pa.get(key, 'not written'), pb.get(key, 'not written')
@@ -1350,10 +1492,45 @@ def compare_bundles(ours: Bundle, theirs: Bundle, tol: float = 0.01, radius: flo
     return c
 
 
+def _set_position_aside(pairs: list, c: Comparison) -> list:
+    """Lay MiniGIS's layers on ours with one turn and move, fitted on the largest pair of polygon layers.
+
+    Every MiniGIS layer in the same coordinate system gets the same turn and move, so plots and lines
+    keep their places relative to each other.
+    """
+    polys = [(a, b) for a, b in pairs if a.geom == b.geom == 'polygon' and (a.lonlat, a.epsg) == (b.lonlat, b.epsg)
+             and not a.lonlat]
+    if not polys:
+        c.notes.append('Positions could not be set aside: there is no pair of polygon layers in metres in the '
+                       'same coordinate system to fit on.')
+        return pairs
+    a0, b0 = max(polys, key=lambda p: min(len(p[0].features), len(p[1].features)))
+    fit = fit_onto(a0, b0)
+    if fit is None:
+        c.notes.append('Positions could not be set aside: too few shapes to fit on.')
+        return pairs
+    turn = fit['angle']
+    c.findings.append(Finding(INFO, a0.family, '', f'Position set aside: MiniGIS\'s layers were moved '
+                              f'{math.hypot(fit["dx"], fit["dy"]):.2f} m and turned {turn:+.3f}° onto ours before comparing '
+                              f'(fitted on {fit["n"]} plots of {a0.name}, paired by {fit["by"]}).'))
+    if abs(turn) > 0.05:
+        c.findings.append(Finding(CHECK, a0.family, a0.name, f'The two trials lie at angles {abs(turn):.2f}° apart.',
+                                  'If both were made with the same angle, the angle is read or applied differently: '
+                                  'compare the direction the rows run in, and which corner the trial is placed by.'))
+    key = (b0.lonlat, b0.epsg)
+    return [(a, moved(b, fit['fn']) if (b.lonlat, b.epsg) == key else b) for a, b in pairs]
+
+
 def compare(ours_paths, minigis_paths, tol: float = 0.01, radius: float = 0.75, words: str = '',
-            forced: list = ()) -> Comparison:
-    """Read both sets and compare them. Paths are files, folders or zips."""
-    return compare_bundles(load(ours_paths, 'ours: '), load(minigis_paths, 'MiniGIS: '), tol, radius, words, forced)
+            forced: list = (), ignore_position: bool = False) -> Comparison:
+    """Read both sets and compare them. Paths are files, folders or zips.
+
+    A trial file of the field planner on our side is written as our program would write it, into a copy
+    of MiniGIS's project when one is given. ``ignore_position`` lays MiniGIS's layers on ours first, so
+    trials placed in different spots are compared on everything but their place.
+    """
+    return compare_bundles(load(ours_paths, 'ours: '), load(minigis_paths, 'MiniGIS: '), tol, radius, words, forced,
+                           ignore_position)
 
 
 # --- the report ----------------------------------------------------------------------

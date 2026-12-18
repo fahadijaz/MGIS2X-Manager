@@ -351,3 +351,121 @@ def test_files_that_cannot_be_read_are_noted_not_fatal(tmp_path):
         open(os.path.join(folder, 'x.trial.json'), 'w').write('{}')
     c = ec.compare([a], [b])
     assert not c.differences and len(c.notes) == 6 and any('broken.shp: could not be read' in n for n in c.notes)
+
+
+# --- a planner trial file against a trial MiniGIS made somewhere else ---------------
+
+def trial_json(width=1.5):
+    rings, rows = plots(width=width)
+    return json.dumps({
+        'schema': 'pheno-trial-file', 'version': 1, 'name': 'Oats', 'epsg': 32632, 'design': {'pattern': {}}, 'record': {},
+        'plot_columns': ['||', 'ROW', 'COL', 'NAME', 'AREA'], 'line_columns': ['||'],
+        'plots': [{'id': f'r{r[0]}c{r[1]}', 'label': r[2], 'category': 'research',
+                   'attrs': {'||': i + 1, 'ROW': r[0], 'COL': r[1], 'NAME': r[2], 'AREA': 12.25},
+                   'coords': [list(p) for p in ring[:4]]} for i, (ring, r) in enumerate(zip(rings, rows))],
+        'lines': [{'type': 'base', 'attrs': {'||': 1}, 'coords': [[X0, Y0], [X0, Y0 + 18]]}], 'points': []})
+
+
+def turned(p, deg=30.0, dx=850.0, dy=-420.0):
+    import math
+    t = math.radians(deg)
+    x, y = p[0] - X0, p[1] - Y0
+    return (X0 + dx + x * math.cos(t) - y * math.sin(t), Y0 + dy + x * math.sin(t) + y * math.cos(t))
+
+
+def minigis_trial(deg=30.0, extra_field=True, order=None):
+    """MiniGIS's trial: the same design placed elsewhere and turned, in a project with another layer."""
+    exp = experiment()
+    exp.name = 'Havre 2027'
+    exp.plots = [[turned(p, deg) for p in r] for r in exp.plots]
+    exp.lines = [tuple(turned(p, deg) for p in ln) for ln in exp.lines]
+    if order:
+        exp.plots = [exp.plots[i] for i in order]
+        exp.plot_table.rows = [exp.plot_table.rows[i] for i in order]
+    data, _ = mw.add_experiment(build(BASE), exp, new_guid=bytes(range(16)))
+    if extra_field:
+        data = data.replace(w.enc_str(5, 'Havre 2027.shp'), w.enc_str(5, 'Havre 2027.shp') + w.enc_int(21, 3))
+        data = _fix_lengths(data)
+    return data
+
+
+def _fix_lengths(data):
+    """Re-encode project > map > layers so lengths are right after a byte edit inside one layer."""
+    buf = memoryview(data)
+    out = b''
+    for n, wt, p, q in _loose_fields(buf, 0, len(buf)):
+        if n == 1:
+            m = b''
+            for n2, w2, p2, q2 in _loose_fields(buf, p, q):
+                m += w.enc_bytes(n2, bytes(buf[p2:q2])) if w2 == 2 else w.enc_int(n2, p2)
+            out += w.enc_bytes(1, m)
+        else:
+            out += w.enc_bytes(n, bytes(buf[p:q])) if wt == 2 else w.enc_int(n, p)
+    return out
+
+
+def _loose_fields(buf, a, b):
+    """Like pbwire.fields, but a length that runs past the end of its parent is taken as running to its parent's end."""
+    pos = a
+    while pos < b:
+        key, pos = w.read_varint(buf, pos, b)
+        num, wt = key >> 3, key & 7
+        if wt == 0:
+            v, pos = w.read_varint(buf, pos, b)
+            yield num, wt, v, 0
+        else:
+            n, pos = w.read_varint(buf, pos, b)
+            end = min(pos + n, b)
+            yield num, wt, pos, end
+            pos = end
+
+
+def test_trial_file_is_written_as_our_program_would_and_compared_without_its_place(tmp_path):
+    a, b = both(tmp_path)
+    open(os.path.join(a, 'oats.trial.json'), 'w', encoding='utf-8').write(trial_json())
+    open(os.path.join(b, 'season.mgis2x'), 'wb').write(minigis_trial(extra_field=False))
+    c = ec.compare([a], [b], ignore_position=True)
+    assert c.counts == {'mgis2x': [2, 3]}
+    assert sorted(p[1:3] for p in c.pairs) == [('Oats.shp', 'Havre 2027.shp'), ('Oats_AB.shp', 'Havre 2027_AB.shp')]
+    assert {f.text for f in c.findings if f.where.startswith('Oats')} - {'The two trials lie at angles 30.00° apart.'} == \
+        {'Layer: field 17: ours 1; MiniGIS 0.', 'Layer: field 19: ours 1; MiniGIS 0.'}, \
+        'shapes, sizes, columns, values and settings all match; only the numbers MiniGIS counts per experiment differ'
+    assert has(c.findings, 'Position set aside', '30.000°', 'paired by row and column')
+    assert has(c.findings, 'angles 30.00° apart', level=ec.CHECK)
+    assert not c.differences - 1, 'the angle is the only thing to look at'
+    assert any('written as our program would write it' in n and 'into a copy of MiniGIS' in n for n in c.notes)
+    assert any('1 other layer(s) of MiniGIS\'s project were left out' in n for n in c.notes)
+    assert not has(c.findings, 'Map:') and not has(c.findings, 'Project:'), 'MiniGIS\'s own project is the host'
+
+
+def test_without_ignore_position_a_far_trial_is_not_paired_by_place(tmp_path):
+    a, b = both(tmp_path)
+    open(os.path.join(a, 'oats.trial.json'), 'w', encoding='utf-8').write(trial_json())
+    open(os.path.join(b, 'season.mgis2x'), 'wb').write(minigis_trial(deg=0.0))
+    c = ec.compare([a], [b])
+    assert not any('Havre' in p[2] for p in c.pairs), 'a trial 850 m away is not taken as the same trial'
+
+
+def test_differences_survive_setting_position_aside(tmp_path):
+    a, b = both(tmp_path)
+    open(os.path.join(a, 'oats.trial.json'), 'w', encoding='utf-8').write(trial_json(width=1.25))
+    open(os.path.join(b, 'season.mgis2x'), 'wb').write(minigis_trial(deg=0.0, order=[5, 4, 3, 2, 1, 0]))
+    c = ec.compare([a], [b], ignore_position=True)
+    assert has(c.findings, 'Size or angle: 6 of 6', '125 mm', level=ec.MUST), 'plots 25 cm narrower than MiniGIS\'s'
+    assert has(c.findings, 'Layer: field 21: ours not written; MiniGIS 3', level=ec.MUST)
+    assert has(c.findings, 'Order of shapes differs')
+    assert not has(c.findings, 'angles'), 'no turn, no angle to check'
+    code, out, _ = run(['compare-exports', '--ours', a, '--minigis', b, '--ignore-position'])
+    assert code == 1 and 'Position set aside' in out
+
+
+def test_fit_onto_by_order_when_there_are_no_rows_and_columns():
+    rings, _ = plots()
+    a = ec.Table('shapefile', 'shapefile', 'a', 'a', 'polygon', 25832, False, [], [ec.Feat(r[:4]) for r in rings])
+    b = ec.Table('shapefile', 'shapefile', 'b', 'b', 'polygon', 25832, False, [], [ec.Feat([turned(p, -12.5) for p in r[:4]]) for r in rings])
+    fit = ec.fit_onto(a, b)
+    assert fit['by'] == 'their order in the file' and abs(fit['angle'] - 12.5) < 1e-6
+    m = ec.moved(b, fit['fn'])
+    assert all(abs(p[0] - q[0]) < 1e-6 and abs(p[1] - q[1]) < 1e-6 for f, g in zip(a.features, m.features)
+               for p, q in zip(f.coords, g.coords))
+    assert ec.fit_onto(a, ec.Table('shapefile', 'shapefile', 'b', 'b', 'polygon', features=[ec.Feat([(0, 0)])])) is None

@@ -1,0 +1,34 @@
+{
+  "schema": "patchpilot-change-record",
+  "version": 1,
+  "change_id": "compare-trial-file-v1",
+  "author": "Claude",
+  "description": "compare-exports takes the planner's trial file against a MiniGIS project, and can set the trials' positions aside.",
+  "commit": {
+    "message": "The export comparison now takes the field planner's trial file directly: it is written into a copy of MiniGIS's project the way \"Add a trial…\" writes it, and only the trial's layers are compared with MiniGIS's. With --ignore-position, a trial placed somewhere else is first turned and moved onto ours, so sizes, spacing, columns, values and settings are compared and the report says how far apart and at what angle the two lay. Tried on made-up files only."
+  },
+  "devlog_note": "ops/export_compare.py: Bundle gains trials (files ending .trial.json or holding the pheno-trial-file schema) and project_bytes. compare_bundles turns each of our trial files into tables with trial_tables(): read_trial_file + to_experiment (reprojected to the host's EPSG like add_trial_to_project) + add_experiment into MiniGIS's first project (or an empty project), then read_mgis2x and keep only the new layers. When our side is a trial, MiniGIS's other project layers are only counted in a note and project-level facts are not compared (the host is MiniGIS's own file). ignore_position: pair_tables pairs leftover layers by _likeness (Userproperty fact, shape count, columns) instead of distance; _set_position_aside fits a 2D rigid transform (Kabsch on centres, pairs by ROW/COL else order) on the largest polygon pair and applies it to every MiniGIS layer in the same CRS, adding a note with the move and turn and a check when the turn exceeds 0.05 degrees. Fields 17 and 19 of a layer (MiniGIS's running numbers) always differ in this mode and stay notes. CLI: --ignore-position. 4 new tests; by hand, a real planner trial file against a project holding the same trial 30 cm away gives no fixes or checks.",
+  "files": [
+    "mgis2x_manager/ops/export_compare.py",
+    "mgis2x_manager/cli.py",
+    "tests/test_export_compare.py",
+    "README.md",
+    "docs/architecture.md",
+    ".patchpilot/changes/compare-trial-file-v1.json"
+  ],
+  "bootstrap_sections": {
+    "Project state": "v0.1 and milestones M1-M4 of docs/SPEC_v0.2.md are on main, plus three M5 items (project report, export presets, command line), a run.bat launcher, a portable no-Python build, and a built-in .mgis2x reader that needs no DLLs or .NET, which is the default everywhere; the MiniGIS DLLs are an option in Settings. In progress on the branch experiment-builder (not on main until the operator says so): an experiment builder that replaces MiniGIS's \"Editor parcel experiment\". Done there, all with tests: the calculation core (ops/experiment.py), plot data import (ops/experiment_import.py), starter and saved designs and MiniGIS pattern XML (ops/experiment_presets.py), placement, pivot and alignment to one or two lines (ops/experiment_place.py), export to GeoJSON and Shapefile (ops/experiment_export.py), and the builder screen (ui/experiment_builder.py). Next on that branch: put a built experiment on the map view as a layer and place it there by dragging, pivoting on a corner and aligning to drawn lines (the map view is being built separately and is not in the repository yet; ops/experiment_place.py is ready for it); an editor for saved value patterns and machines; then writing experiments into .mgis2x (needs the still-open Q4: does MiniGIS open a file we changed). Also done: a trial from the field planner (its \"Trial file for MiniGIS\") is written into a NEW copy of a project (ops/trial_file.py, formats/mgis2x_write.py; button \"Add a trial…\" and command add-trial). This is the first code that writes .mgis2x; it only adds, and checks its result by reading it back, but whether MiniGIS opens the new file is NOT verified (open question Q4) and the wizard's own pattern is not written, so MiniGIS cannot reopen the trial in its wizard. Not verified: coordinates against an experiment made in MiniGIS; the pattern XML layout against a real file; the builder screen in the Windows desktop window. Waiting on the operator: one small experiment made in MiniGIS with known settings; the pattern XML files from the PC that has saved patterns; screenshots of the Machine, Maintenance ways and Import/Export tabs. Earlier open items stand: try the app window after the reader switch, the web version with a real project and one My Maps import. After the builder: rename (names CSV, then Save As as a wire-level edit), remaining M5 items, rebuild. Also done: command compare-exports (ops/export_compare.py) compares our export files with MiniGIS's for the same trial or layers (projects, GeoJSON, KML, shapefiles, WINTERSTEIGER zip, Trimble AgGPS folder) and lists what to change in ours; tested on made-up files only. It also takes the planner's trial file against a MiniGIS project, and --ignore-position for trials placed in different spots. Waiting on the operator: a MiniGIS-made project with a trial and the same trial's planner file (announced), then the MiniGIS exports in the other formats; the export fixes follow from those reports."
+  },
+  "learnings": [
+    {
+      "kind": "note",
+      "text": "A trial built in the planner and in MiniGIS is rarely placed in the same spot; comparing them needs a fitted turn and move, not a tolerance."
+    }
+  ],
+  "created": "2026-12-18T18:51:43Z",
+  "tests_measured": {
+    "command": "python3 -m pytest -q",
+    "exit_code": 0,
+    "summary": "192 passed, 1 skipped in 0.61s"
+  }
+}

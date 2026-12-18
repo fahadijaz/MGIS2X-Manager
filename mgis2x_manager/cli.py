@@ -9,7 +9,7 @@ here and never imports Flet::
     mgis2x-manager report  --project P --out DIR [--format html|md]
     mgis2x-manager add-trial --project P --trial T.trial.json [--out NEW.mgis2x]
                            (a trial from the field planner into a NEW copy of the project)
-    mgis2x-manager compare-exports --ours PATH... --minigis PATH... [--out REPORT.md]
+    mgis2x-manager compare-exports --ours PATH... --minigis PATH... [--out REPORT.md] [--ignore-position]
                            (our files against MiniGIS's: projects, GeoJSON, KML, shapefiles,
                            WINTERSTEIGER zip, Trimble AgGPS folder; says what to change)
     mgis2x-manager doctor  (checks that this PC can read MiniGIS projects)
@@ -126,6 +126,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument('--layer', default='', help='only layers and files whose name holds all these words')
     p.add_argument('--pair', action='append', default=[], metavar='OURS=MINIGIS',
                    help='compare these two layers with each other (part of a name each); repeatable')
+    p.add_argument('--ignore-position', action='store_true',
+                   help='the two were placed in different spots: lay MiniGIS\'s layers on ours before comparing')
     p.add_argument('--json', action='store_true', help='print the raw list instead of the report')
 
     sub.add_parser('doctor', help='check that this PC can read MiniGIS projects')
@@ -315,7 +317,8 @@ def compare_exports(args, out, err) -> int:
             return USAGE_ERROR
         forced.append(tuple(part.strip() for part in item.split('=', 1)))
     try:
-        c = compare(args.ours, args.minigis, tol=args.tol, radius=args.match, words=args.layer, forced=forced)
+        c = compare(args.ours, args.minigis, tol=args.tol, radius=args.match, words=args.layer, forced=forced,
+                    ignore_position=args.ignore_position)
     except CompareError as ex:
         print(f'Error: {ex}', file=err)
         return USAGE_ERROR

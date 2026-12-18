@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.20.2+b1] - 2026-12-18
+
+- compare-exports takes the planner's trial file against a MiniGIS project, and can set the trials' positions aside.
+  (`compare-trial-file-v1`, patch, from 0.20.1+b1)
+
 ## [0.20.1+b1] - 2026-12-15
 
 - Example names in the docs, help texts and tests are made up; no real farm or institution is named.
